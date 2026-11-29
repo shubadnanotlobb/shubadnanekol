@@ -3829,3 +3829,19 @@ button.sx-row:active{background:var(--surface-2)}
 .lightbox-bars span.is-seen{background:#fff}
 .lightbox-close{top:calc(20px + env(safe-area-inset-top,0px))}
 @media (hover:none){.lightbox-nav{display:none!important}}
+/* ===== Home hero card (rc2) ===== */
+.region-card.rc2{position:relative;display:block;width:100%;height:auto;min-height:0;aspect-ratio:auto;padding:0;overflow:hidden;border-radius:22px;border:1px solid rgba(255,255,255,.12);background:#0a1020;color:#fff;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.region-card.rc2::before,.region-card.rc2::after{content:none}
+.rc2-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:none;-webkit-filter:none}
+.rc2-scrim{position:absolute;inset:0;background:linear-gradient(270deg,rgba(7,12,28,.88) 0%,rgba(7,12,28,.65) 40%,rgba(7,12,28,0) 80%)}
+.rc2-body{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:230px;box-sizing:border-box;padding:20px 22px 18px}
+.rc2-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.rc2-label{font-size:14px;font-weight:600;color:#f6d68e;letter-spacing:.5px}
+.rc2-name{font-size:42px;font-weight:700;line-height:1.1;color:#fff}
+.rc2-en{direction:ltr;font-size:13px;font-weight:500;letter-spacing:5px;color:rgba(255,255,255,.8);margin-top:2px}
+.rc2-cta{display:flex;align-items:center;justify-content:center;gap:10px;height:50px;border-radius:16px;background:linear-gradient(180deg,#3fb984,#2a9467);color:#fff;font-weight:700;font-size:17px;animation:rc2-pulse 1.8s ease-out infinite,rc2-float 2.4s ease-in-out infinite}
+.rc2-arrow{width:22px;height:22px;animation:rc2-nudge 1.2s ease-in-out infinite}
+@keyframes rc2-pulse{0%{box-shadow:0 0 0 0 rgba(63,185,132,.55)}70%{box-shadow:0 0 0 16px rgba(63,185,132,0)}100%{box-shadow:0 0 0 0 rgba(63,185,132,0)}}
+@keyframes rc2-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes rc2-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-6px)}}
+@media (prefers-reduced-motion:reduce){.rc2-cta,.rc2-arrow{animation:none}}
