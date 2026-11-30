@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var FILE = "music2.mp3";     /* the music file name on GitHub */
+  var FILE = "music.mp3";     /* the music file name on GitHub */
   var VOLUME = 0.15;          /* 0 to 1. Always quiet, however loud the phone is. */
   var VOLUME_WHEEL = 0.04;    /* even quieter while the wheel window is open */
   var MUTE_KEY = "sbn_music_muted";
@@ -32,8 +32,23 @@
     try { gain.gain.setTargetAtTime(targetVolume(), ctx.currentTime, 0.25); } catch (e) {}
   }
 
+  var bufferPromise = null;
+
+  function makeCtx() {
+    if (ctx) return true;
+    try {
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ctx.destination);
+      return true;
+    } catch (e) { return false; }
+  }
+
   function load() {
-    return fetch(FILE)
+    if (bufferPromise) return bufferPromise;
+    bufferPromise = fetch(FILE)
       .then(function (r) {
         if (!r.ok) throw new Error("http " + r.status);
         return r.arrayBuffer();
@@ -44,6 +59,7 @@
           if (p && p.catch) p.catch(rej);
         });
       });
+    return bufferPromise;
   }
 
   function play() {
@@ -53,38 +69,45 @@
     src.loop = true;
     src.connect(gain);
     src.start(0);
-  }
-
-  function start() {
-    if (started) { if (ctx && ctx.state === "suspended") ctx.resume(); return; }
-    started = true;
     try {
-      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      gain = ctx.createGain();
-      gain.gain.value = 0;
-      gain.connect(ctx.destination);
-      if (ctx.state === "suspended") ctx.resume();
-    } catch (e) { return; }
+      gain.gain.cancelScheduledValues(ctx.currentTime);
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(targetVolume(), ctx.currentTime + 2.5);
+    } catch (e) {}
+  }
 
-    load().then(function (b) {
-      buffer = b;
+  /* Called from a real tap. iPhone only wakes the audio engine from inside one. */
+  function unlock() {
+    if (!makeCtx()) return;
+    try { if (ctx.state !== "running") ctx.resume(); } catch (e) {}
+    try {
+      var s = ctx.createBufferSource();
+      s.buffer = ctx.createBuffer(1, 1, 22050);
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (e) {}
+    if (!started) {
+      started = true;
+      load().then(function (b) {
+        buffer = b;
+        play();
+      }).catch(function () { /* file missing: stay silent */ });
+    } else if (buffer) {
       play();
-      /* slow fade-in */
-      try {
-        gain.gain.setValueAtTime(0, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(targetVolume(), ctx.currentTime + 2.5);
-      } catch (e) {}
-    }).catch(function () { /* file missing: stay silent */ });
+    }
+    /* keep listening until the engine is really running */
+    setTimeout(function () {
+      if (ctx && ctx.state === "running") removeListeners();
+    }, 250);
   }
 
-  /* first tap anywhere (iPhone needs touchend / click) */
-  var events = ["pointerup", "touchend", "click", "keydown"];
-  function onFirst() {
-    events.forEach(function (n) { document.removeEventListener(n, onFirst, true); });
-    start();
+  /* taps only (iPhone ignores pointerup for this) */
+  var events = ["touchend", "click", "keydown"];
+  function onTap() { unlock(); }
+  function removeListeners() {
+    events.forEach(function (n) { document.removeEventListener(n, onTap, true); });
   }
-  events.forEach(function (n) { document.addEventListener(n, onFirst, true); });
+  events.forEach(function (n) { document.addEventListener(n, onTap, true); });
 
   /* pause when the page is hidden */
   document.addEventListener("visibilitychange", function () {
@@ -121,7 +144,7 @@
       muted = !muted;
       try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (err) {}
       b.className = "mz-btn" + (muted ? " is-off" : "");
-      if (!started) start();
+      unlock();
       applyVolume();
     });
     document.body.appendChild(b);
