@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var FILE = "music.mp3";     /* the music file name on GitHub */
+  var FILE = "music2.mp3";     /* the music file name on GitHub */
   var VOLUME = 0.15;          /* 0 to 1. Always quiet, however loud the phone is. */
   var VOLUME_WHEEL = 0.04;    /* even quieter while the wheel window is open */
   var MUTE_KEY = "sbn_music_muted";
