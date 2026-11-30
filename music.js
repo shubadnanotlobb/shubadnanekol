@@ -1,0 +1,132 @@
+/* Background music: quiet, looping.
+   Browsers (iPhone and Android) do not allow sound before the visitor touches
+   the screen, so the music starts on the FIRST tap anywhere on the page.
+   Put the mp3 next to index.html and set its name below. */
+(function () {
+  "use strict";
+
+  var FILE = "music.mp3";     /* the music file name on GitHub */
+  var VOLUME = 0.15;          /* 0 to 1. Always quiet, however loud the phone is. */
+  var VOLUME_WHEEL = 0.04;    /* even quieter while the wheel window is open */
+  var MUTE_KEY = "sbn_music_muted";
+
+  var ctx = null;
+  var gain = null;
+  var src = null;
+  var buffer = null;
+  var started = false;
+  var muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) {}
+
+  function wheelOpen() {
+    return !!document.querySelector(".wl-modal:not([hidden])");
+  }
+
+  function targetVolume() {
+    if (muted) return 0;
+    return wheelOpen() ? VOLUME_WHEEL : VOLUME;
+  }
+
+  function applyVolume() {
+    if (!gain || !ctx) return;
+    try { gain.gain.setTargetAtTime(targetVolume(), ctx.currentTime, 0.25); } catch (e) {}
+  }
+
+  function load() {
+    return fetch(FILE)
+      .then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.arrayBuffer();
+      })
+      .then(function (ab) {
+        return new Promise(function (res, rej) {
+          var p = ctx.decodeAudioData(ab, res, rej);
+          if (p && p.catch) p.catch(rej);
+        });
+      });
+  }
+
+  function play() {
+    if (!ctx || !buffer || src) return;
+    src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.connect(gain);
+    src.start(0);
+  }
+
+  function start() {
+    if (started) { if (ctx && ctx.state === "suspended") ctx.resume(); return; }
+    started = true;
+    try {
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ctx.destination);
+      if (ctx.state === "suspended") ctx.resume();
+    } catch (e) { return; }
+
+    load().then(function (b) {
+      buffer = b;
+      play();
+      /* slow fade-in */
+      try {
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(targetVolume(), ctx.currentTime + 2.5);
+      } catch (e) {}
+    }).catch(function () { /* file missing: stay silent */ });
+  }
+
+  /* first tap anywhere (iPhone needs touchend / click) */
+  var events = ["pointerup", "touchend", "click", "keydown"];
+  function onFirst() {
+    events.forEach(function (n) { document.removeEventListener(n, onFirst, true); });
+    start();
+  }
+  events.forEach(function (n) { document.addEventListener(n, onFirst, true); });
+
+  /* pause when the page is hidden */
+  document.addEventListener("visibilitychange", function () {
+    if (!ctx) return;
+    if (document.hidden) { try { ctx.suspend(); } catch (e) {} }
+    else if (started) { try { ctx.resume(); } catch (e) {} }
+  });
+
+  /* lower while the wheel window is open */
+  setInterval(applyVolume, 600);
+
+  /* small on/off button */
+  function addButton() {
+    if (document.getElementById("mzBtn")) return;
+    var st = document.createElement("style");
+    st.textContent =
+      ".mz-btn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:300;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,26,25,.85);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:0}" +
+      ".mz-btn svg{width:22px;height:22px}" +
+      ".mz-btn .mz-off{display:none}" +
+      ".mz-btn.is-off .mz-on{display:none}" +
+      ".mz-btn.is-off .mz-off{display:block}";
+    document.head.appendChild(st);
+
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "mzBtn";
+    b.className = "mz-btn" + (muted ? " is-off" : "");
+    b.setAttribute("aria-label", "تشغيل أو إيقاف الموسيقى");
+    b.innerHTML =
+      '<svg class="mz-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>' +
+      '<svg class="mz-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M3 3l18 18"/></svg>';
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      muted = !muted;
+      try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (err) {}
+      b.className = "mz-btn" + (muted ? " is-off" : "");
+      if (!started) start();
+      applyVolume();
+    });
+    document.body.appendChild(b);
+  }
+
+  if (document.body) addButton();
+  else document.addEventListener("DOMContentLoaded", addButton);
+})();
