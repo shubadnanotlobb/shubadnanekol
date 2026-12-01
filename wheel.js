@@ -23,6 +23,9 @@ let picked = null;
 let size = 300;
 let blink = 0;
 
+/* Christmas decorations: true = on, false = back to the normal wheel */
+const XMAS = true;
+
 const imgCache = {};
 
 function $(id) { return document.getElementById(id); }
@@ -103,6 +106,7 @@ function mountModal() {
       "</div>" +
     "</div>";
   document.body.appendChild(m);
+  if (XMAS) xmasMount(m.querySelector(".wl-card"));
 
   m.addEventListener("click", (e) => {
     if (e.target === m) return closeWheel();
@@ -128,12 +132,13 @@ function mountModal() {
 function setup() {
   const canvas = $("wlCanvas");
   if (!canvas) return;
-  size = Math.max(250, Math.min(340, window.innerWidth - 64));
+  size = Math.max(250, Math.min(340, window.innerWidth - (XMAS ? 100 : 64)));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width = canvas.height = Math.round(size * dpr);
   canvas.style.width = canvas.style.height = size + "px";
   canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
   draw();
+  if (XMAS) xmasSetup();
 }
 
 function drawBadge(ctx, cx, d, url, hue) {
@@ -198,7 +203,7 @@ function draw() {
   ctx.fill();
 
   /* segments */
-  const badge = Math.max(28, Math.min(66, R * seg * 0.8));
+  const badge = Math.max(26, Math.min(54, R * seg * 0.62)); /* size of the food photos */
 
   for (let i = 0; i < n; i++) {
     const a0 = rot + i * seg;
@@ -226,6 +231,8 @@ function draw() {
     drawBadge(ctx, bx, badge, items[i].img, pal[0]);
     ctx.restore();
   }
+
+  if (XMAS) xmasDividers(ctx, c, R, hub, seg, n);
 
   /* bulbs on the ring */
   const bulbs = 24;
@@ -324,6 +331,7 @@ async function openWheel() {
 function closeWheel() {
   if (spinning) return;
   stopWin();
+  if (XMAS) xmasStop();
   const m = $("wlModal");
   if (m) m.hidden = true;
   document.body.style.overflow = "";
@@ -791,5 +799,405 @@ function updateMuteBtn() {
   const b = $("wlMute");
   if (b) b.textContent = muted ? "🔇" : "🔊";
 }
+
+/* =====================================================================
+   CHRISTMAS DECORATIONS  (all of it is switched by XMAS at the top)
+   - candy-cane stripes + little gold stars on the wheel's dividers
+   - a pine wreath with twinkling lights, baubles, holly and a bow
+   - snow cap, hanging baubles, "Merry Christmas", falling snow,
+     and a snowy strip with trees and gifts at the bottom of the card
+   ===================================================================== */
+
+const XP = 22;            /* how far the wreath reaches outside the wheel (px) */
+let xBase = null;         /* cached pine needles + tinsel */
+let xTw = 0;              /* twinkle step */
+let xTimer = null;
+
+function xRand(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* angle in degrees, clockwise from the top */
+function xPol(c, r, deg) {
+  const a = (deg * Math.PI) / 180;
+  return [c + r * Math.sin(a), c - r * Math.cos(a)];
+}
+
+function xSkipTop(deg) {
+  deg = ((deg % 360) + 360) % 360;
+  return deg < 11 || deg > 349; /* keep the pointer clear */
+}
+
+function xStar(ctx, x, y, ro, ri, col) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 ? ri : ro;
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+
+/* candy-cane stripes on the white lines between the slices */
+function xmasDividers(ctx, c, R, hub, seg, n) {
+  if (n < 2) return;
+  const r0 = hub + 5;
+  const r1 = R - 1;
+  const w = 5;
+  for (let i = 0; i < n; i++) {
+    const a = rot + i * seg;
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.rect(r0, -w / 2, r1 - r0, w);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = "#d7192b";
+    for (let x = r0 - 8; x < r1; x += 9) {
+      ctx.beginPath();
+      ctx.moveTo(x, -w / 2);
+      ctx.lineTo(x + 4, -w / 2);
+      ctx.lineTo(x + 8, w / 2);
+      ctx.lineTo(x + 4, w / 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(a);
+    ctx.shadowColor = "rgba(255,210,90,.9)";
+    ctx.shadowBlur = 6;
+    xStar(ctx, R - 9, 0, 5.5, 2.3, "#ffde6e");
+    ctx.restore();
+  }
+}
+
+/* ---------- wreath ---------- */
+
+function xBauble(ctx, x, y, r, col, dark) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.25, col);
+  g.addColorStop(1, dark);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.fillStyle = "#e1b95f";
+  ctx.fillRect(x - r * 0.32, y - r - 3, r * 0.64, 4);
+}
+
+function xLeaf(ctx, len, wid) {
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(len * 0.3, -wid * 1.1, len * 0.55, -wid * 0.55);
+  ctx.quadraticCurveTo(len * 0.8, -wid * 0.9, len, 0);
+  ctx.quadraticCurveTo(len * 0.8, wid * 0.9, len * 0.55, wid * 0.55);
+  ctx.quadraticCurveTo(len * 0.3, wid * 1.1, 0, 0);
+  ctx.fillStyle = "#16693a";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(1, 0);
+  ctx.lineTo(len - 1, 0);
+  ctx.strokeStyle = "#4fae6c";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+}
+
+function xHolly(ctx, x, y, rotDeg, sc) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((rotDeg * Math.PI) / 180);
+  for (let k = 0; k < 3; k++) {
+    ctx.save();
+    ctx.rotate(((k * 120 + 30) * Math.PI) / 180);
+    xLeaf(ctx, 17 * sc, 6 * sc);
+    ctx.restore();
+  }
+  [[-3, -1.5], [3, -1.5], [0, 3.5]].forEach(([bx, by]) => {
+    ctx.beginPath();
+    ctx.arc(bx * sc, by * sc, 3.6 * sc, 0, TAU);
+    ctx.fillStyle = "#d4192a";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc((bx - 1.1) * sc, (by - 1.2) * sc, 1.1 * sc, 0, TAU);
+    ctx.fillStyle = "rgba(255,200,200,.85)";
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function xBow(ctx, x, y, sc) {
+  const red = "#cc1a2c";
+  const dark = "#8d0c1b";
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  [-1, 1].forEach((s) => {
+    ctx.beginPath(); /* loop */
+    ctx.moveTo(0, 0);
+    ctx.lineTo(s * 21, -13);
+    ctx.lineTo(s * 24, 3);
+    ctx.lineTo(s * 5, 4);
+    ctx.closePath();
+    ctx.fillStyle = red;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(s * 15, -7);
+    ctx.lineTo(s * 17, 1);
+    ctx.closePath();
+    ctx.fillStyle = dark;
+    ctx.fill();
+    ctx.beginPath(); /* tail */
+    ctx.moveTo(s * 2, 2);
+    ctx.lineTo(s * 13, 22);
+    ctx.lineTo(s * 7, 20);
+    ctx.lineTo(s * 4, 24);
+    ctx.lineTo(-s * 1, 4);
+    ctx.closePath();
+    ctx.fillStyle = red;
+    ctx.fill();
+  });
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 4.5, 5, 0, 0, TAU);
+  ctx.fillStyle = dark;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-0.8, 0, 2.6, 0, TAU);
+  ctx.fillStyle = "#e6404f";
+  ctx.fill();
+  ctx.restore();
+}
+
+function xBuildBase(S, dpr) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = Math.round(S * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = S / 2;
+  const rIn = size / 2 + 1;
+  const rOut = size / 2 + XP - 3;
+  const rnd = xRand(7);
+  const greens = ["#124a28", "#186034", "#22783e", "#0e3c22", "#2e8c48"];
+  const count = Math.round(TAU * ((rIn + rOut) / 2) * 3.6);
+  ctx.lineCap = "round";
+  for (let i = 0; i < count; i++) {
+    const deg = rnd() * 360;
+    if (xSkipTop(deg)) continue;
+    const [x, y] = xPol(c, rIn + rnd() * (rOut - rIn), deg);
+    const a = rnd() * TAU;
+    const l = 3 + rnd() * 4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.strokeStyle = greens[Math.floor(rnd() * greens.length)];
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  /* gold tinsel */
+  const rm = (rIn + rOut) / 2;
+  ctx.strokeStyle = "rgba(240,200,110,.9)";
+  ctx.lineWidth = 1;
+  let open = false;
+  ctx.beginPath();
+  for (let d = 0; d <= 360; d += 0.5) {
+    if (xSkipTop(d)) { open = false; continue; }
+    const [x, y] = xPol(c, rm + 3 * Math.sin((d * 12 * Math.PI) / 180), d);
+    if (!open) { ctx.moveTo(x, y); open = true; } else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  return cv;
+}
+
+function xDrawWreath() {
+  const cv = $("wlxWreath");
+  if (!cv || !xBase) return;
+  const S = size + XP * 2;
+  const dpr = cv.width / S;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, S, S);
+  ctx.drawImage(xBase, 0, 0, S, S);
+
+  const c = S / 2;
+  const rIn = size / 2 + 1;
+  const rOut = size / 2 + XP - 3;
+  const rm = (rIn + rOut) / 2;
+
+  /* twinkling lights */
+  const cols = ["#ff4a4a", "#ffd250", "#5ac8ff", "#78ff8c", "#ff78dc"];
+  let k = 0;
+  for (let d = 15; d <= 345; d += 10, k++) {
+    const [x, y] = xPol(c, rm + 3 * Math.sin((d * 12 * Math.PI) / 180), d);
+    const lit = (k + xTw) % 3 !== 0;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.8, 0, TAU);
+    ctx.fillStyle = cols[k % cols.length];
+    ctx.globalAlpha = lit ? 1 : 0.45;
+    if (lit) { ctx.shadowColor = cols[k % cols.length]; ctx.shadowBlur = 8; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  /* baubles */
+  [[45, "#d41e2e", "#6e0a14"], [135, "#e6af32", "#7a5210"], [225, "#e6af32", "#7a5210"],
+   [315, "#d41e2e", "#6e0a14"], [90, "#2f78d2", "#0f2d5a"], [270, "#2f78d2", "#0f2d5a"]]
+    .forEach(([d, col, dark]) => {
+      const [x, y] = xPol(c, rm, d);
+      xBauble(ctx, x, y, 6.5, col, dark);
+    });
+
+  /* holly */
+  [68, 112, 248, 292].forEach((d) => {
+    const [x, y] = xPol(c, rm, d);
+    xHolly(ctx, x, y, d, 0.62);
+  });
+
+  /* bow at the bottom */
+  const [bx, by] = xPol(c, rm, 180);
+  xBow(ctx, bx, by - 2, 0.85);
+}
+
+function xmasSetup() {
+  const stage = document.querySelector("#wlModal .wl-stage");
+  if (!stage) return;
+  let cv = $("wlxWreath");
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.id = "wlxWreath";
+    cv.className = "wlx-wreath";
+    cv.setAttribute("aria-hidden", "true");
+    stage.insertBefore(cv, stage.firstChild);
+  }
+  const S = size + XP * 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = cv.height = Math.round(S * dpr);
+  cv.style.width = cv.style.height = S + "px";
+  cv.style.left = cv.style.top = -XP + "px";
+  xBase = xBuildBase(S, dpr);
+  xDrawWreath();
+  if (!xTimer) {
+    xTimer = setInterval(() => { xTw = (xTw + 1) % 3; xDrawWreath(); }, 550);
+  }
+}
+
+function xmasStop() {
+  if (xTimer) { clearInterval(xTimer); xTimer = null; }
+}
+
+/* ---------- card decorations ---------- */
+
+function xTreeSvg(x, base, h, col) {
+  let s = "";
+  for (let i = 0; i < 3; i++) {
+    const tw = h * (0.5 - i * 0.11);
+    const ty = base - h * (0.16 + i * 0.24);
+    s += '<path d="M' + (x - tw) + " " + ty + " L" + (x + tw) + " " + ty + " L" + x + " " + (ty - h * 0.4) + 'Z" fill="' + col + '"/>';
+    s += '<path d="M' + (x - tw) + " " + ty + " Q" + x + " " + (ty + 3) + " " + (x + tw) + " " + ty + '" stroke="#eef6ff" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  }
+  s += '<rect x="' + (x - 3.5) + '" y="' + (base - h * 0.16) + '" width="7" height="' + h * 0.16 + '" fill="#6e4423"/>';
+  const sy = base - h * 0.92;
+  s += '<path d="M' + x + " " + (sy - 7) + " L" + (x + 2.2) + " " + (sy - 2) + " L" + (x + 7) + " " + (sy - 2) + " L" + (x + 3.2) + " " + (sy + 1.5) + " L" + (x + 4.6) + " " + (sy + 6.5) + " L" + x + " " + (sy + 3.5) + " L" + (x - 4.6) + " " + (sy + 6.5) + " L" + (x - 3.2) + " " + (sy + 1.5) + " L" + (x - 7) + " " + (sy - 2) + " L" + (x - 2.2) + " " + (sy - 2) + 'Z" fill="#ffd75a"/>';
+  const dots = [[-0.18, 0.3, "#ff4a4a"], [0.2, 0.42, "#5ac8ff"], [-0.08, 0.55, "#ffd250"], [0.12, 0.66, "#ff78dc"], [-0.05, 0.78, "#78ff8c"]];
+  dots.forEach(([dx, t, c], i) => {
+    s += '<circle class="b" style="animation-delay:' + i * 0.25 + 's" cx="' + (x + dx * h * (1 - t)) + '" cy="' + (base - h * t) + '" r="2.4" fill="' + c + '"/>';
+  });
+  return s;
+}
+
+function xGiftSvg(x, base, w, h, col, rib) {
+  const y = base - h;
+  return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="1.5" fill="' + col + '"/>' +
+    '<rect x="' + (x - 2) + '" y="' + (y - 6) + '" width="' + (w + 4) + '" height="7" rx="1.5" fill="' + col + '" style="filter:brightness(.8)"/>' +
+    '<rect x="' + (x + w / 2 - 3) + '" y="' + (y - 6) + '" width="6" height="' + (h + 6) + '" fill="' + rib + '"/>' +
+    '<ellipse cx="' + (x + w / 2 - 6) + '" cy="' + (y - 10) + '" rx="6" ry="4.5" fill="none" stroke="' + rib + '" stroke-width="2.6"/>' +
+    '<ellipse cx="' + (x + w / 2 + 6) + '" cy="' + (y - 10) + '" rx="6" ry="4.5" fill="none" stroke="' + rib + '" stroke-width="2.6"/>';
+}
+
+function xFootSvg() {
+  const cols = ["#ff4a4a", "#ffd250", "#5ac8ff", "#78ff8c", "#ff78dc"];
+  /* string of lights in swoops */
+  let wire = "M8 6";
+  const bulbs = [];
+  const swoops = 6;
+  const sw = 384 / swoops;
+  for (let i = 0; i < swoops; i++) {
+    const x0 = 8 + i * sw;
+    wire += " Q" + (x0 + sw / 2) + " 26 " + (x0 + sw) + " 6";
+    [0.25, 0.5, 0.75].forEach((t) => {
+      const x = x0 + sw * t;
+      const y = (1 - t) * (1 - t) * 6 + 2 * (1 - t) * t * 26 + t * t * 6;
+      bulbs.push([x, y]);
+    });
+  }
+  let s = '<svg class="wlx-foot" viewBox="0 0 400 112" preserveAspectRatio="xMidYMax meet" aria-hidden="true">';
+  s += '<path d="' + wire + '" stroke="#2c4a33" stroke-width="1.6" fill="none"/>';
+  bulbs.forEach(([x, y], i) => {
+    const c = cols[i % cols.length];
+    s += '<rect x="' + (x - 2) + '" y="' + (y - 1) + '" width="4" height="3" fill="#777"/>';
+    s += '<ellipse class="b" style="animation-delay:' + (i % 4) * 0.3 + "s;filter:drop-shadow(0 0 4px " + c + ')" cx="' + x + '" cy="' + (y + 6) + '" rx="3.2" ry="4.6" fill="' + c + '"/>';
+  });
+  /* snowy ground */
+  s += '<path d="M0 98 Q50 88 100 95 T200 94 T300 96 T400 92 V112 H0Z" fill="#eaf3fb"/>';
+  s += xTreeSvg(34, 98, 62, "#1d7a3e") + xTreeSvg(78, 98, 42, "#156332");
+  s += xTreeSvg(366, 98, 62, "#1d7a3e") + xTreeSvg(322, 98, 42, "#156332");
+  s += xGiftSvg(118, 99, 24, 19, "#c81e2d", "#f0c864") + xGiftSvg(148, 100, 18, 14, "#2f6fd0", "#f0c864");
+  s += xGiftSvg(236, 100, 20, 16, "#e3ad34", "#c81e2d") + xGiftSvg(262, 99, 24, 19, "#1e7a46", "#f0c864");
+  s += "</svg>";
+  return s;
+}
+
+function xmasMount(card) {
+  if (!card || card.classList.contains("is-xmas")) return;
+  card.classList.add("is-xmas");
+
+  /* snow cap with icicles along the top edge */
+  let wave = "M0 0 H400 V13";
+  for (let x = 400; x >= 0; x -= 4) {
+    wave += " L" + x + " " + (13 + 3 * Math.sin(x / 9) + 2 * Math.sin(x / 23 + 1)).toFixed(1);
+  }
+  let cap = '<svg class="wlx-snowcap" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">' +
+    '<path d="' + wave + 'Z" fill="#f4f9ff"/>';
+  const rnd = xRand(3);
+  for (let x = 22; x < 390; x += 17) {
+    const l = 5 + rnd() * 13;
+    cap += '<path d="M' + (x - 3) + " 11 L" + (x + 3) + " 11 L" + x + " " + (14 + l) + 'Z" fill="#dcebff" opacity=".9"/>';
+  }
+  cap += "</svg>";
+
+  /* two baubles hanging under the snow */
+  const hang = '<span class="wlx-hang" style="left:19%;height:16px;--c:#d41e2e" aria-hidden="true"></span>' +
+    '<span class="wlx-hang" style="left:81%;height:24px;--c:#2f78d2" aria-hidden="true"></span>';
+
+  /* falling snow (behind everything) */
+  let snow = '<div class="wlx-snow" aria-hidden="true">';
+  for (let i = 0; i < 20; i++) {
+    snow += '<span style="left:' + (rnd() * 100).toFixed(1) + "%;font-size:" + (7 + rnd() * 9).toFixed(0) +
+      "px;animation-duration:" + (7 + rnd() * 7).toFixed(1) + "s;animation-delay:-" + (rnd() * 12).toFixed(1) +
+      "s;--dx:" + ((rnd() - 0.5) * 60).toFixed(0) + 'px">❄</span>';
+  }
+  snow += "</div>";
+
+  card.insertAdjacentHTML("afterbegin", snow + cap + hang);
+
+  const sub = card.querySelector(".wl-sub");
+  if (sub) sub.insertAdjacentHTML("beforebegin", '<div class="wlx-greet"><i>★</i>Merry Christmas<i>★</i></div>');
+
+  card.insertAdjacentHTML("beforeend", xFootSvg());
+}
+
 
 mountEntry();
