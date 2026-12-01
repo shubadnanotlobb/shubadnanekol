@@ -3845,3 +3845,19 @@ button.sx-row:active{background:var(--surface-2)}
 @keyframes rc2-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes rc2-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-6px)}}
 @media (prefers-reduced-motion:reduce){.rc2-cta,.rc2-arrow{animation:none}}
+/* ===== Meal & Wheel — Christmas (used only while XMAS = true in wheel.js) ===== */
+.wl-card.is-xmas{isolation:isolate;overflow-x:hidden;padding-top:40px}
+.wlx-snowcap{position:absolute;top:0;left:0;width:100%;height:34px;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.wlx-hang{position:absolute;top:13px;width:1.5px;background:linear-gradient(#f0d79a,#b8892f);pointer-events:none}
+.wlx-hang::after{content:"";position:absolute;left:50%;bottom:-15px;width:15px;height:15px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0 8%,var(--c) 30%,#1a0a0a 100%);box-shadow:0 0 8px rgba(0,0,0,.4)}
+.wlx-hang::before{content:"";position:absolute;left:50%;bottom:-2px;width:6px;height:4px;transform:translateX(-50%);border-radius:1px;background:#e1b95f}
+.wlx-greet{direction:ltr;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:21px;line-height:1.2;color:#f6d68e;letter-spacing:.3px;margin:0 0 4px;text-shadow:0 0 12px rgba(255,200,90,.45),0 2px 2px rgba(0,0,0,.6)}
+.wlx-greet i{font-style:normal;font-size:13px;color:#ffde6e;vertical-align:middle;margin:0 7px}
+.wlx-wreath{position:absolute;pointer-events:none;z-index:1}
+.wlx-snow{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.wlx-snow span{position:absolute;top:-6%;color:#fff;opacity:.55;line-height:1;animation:wlx-fall linear infinite}
+@keyframes wlx-fall{to{top:104%;transform:translateX(var(--dx,0)) rotate(200deg)}}
+.wlx-foot{display:block;width:calc(100% + 28px);max-width:none;height:auto;margin:14px -14px -20px;pointer-events:none}
+.wlx-foot .b{animation:wlx-tw 1.3s ease-in-out infinite}
+@keyframes wlx-tw{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.wlx-snow{display:none}.wlx-foot .b{animation:none}}
