@@ -1658,7 +1658,8 @@ async function saveRestaurantToFirebase() {
 
 
       const newRestaurantData = {
-
+        region: document.getElementById("adminRegion")?.value || "",
+        
         category,
 
         name,
@@ -1887,7 +1888,7 @@ async function saveRestaurantToFirebase() {
 
 
     const restaurantData = {
-
+        region: document.getElementById("adminRegion")?.value || "",
       category,
 
       name,
@@ -3528,9 +3529,9 @@ function renderRestaurantsList(
 
   let filtered =
     allRestaurants.filter(
-      r =>
-        r.category ===
-        currentCategoryFilter
+           r =>
+        r.category === currentCategoryFilter &&
+        (r.region || "") === (localStorage.getItem("currentRegion") || "")
     );
 
 
