@@ -1,0 +1,127 @@
+import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+const db = getFirestore(getApp());
+const storage = getStorage(getApp());
+let regions = [];
+let editId = "";
+
+// خانة إضافة المناطق بالأدمن
+const panel = document.createElement("section");
+panel.className = "panel";
+panel.innerHTML = `
+  <h3 class="panel-title">المناطق</h3>
+  <input class="field-control" id="regName" placeholder="اسم المنطقة، مثال: صيدا">
+  <input class="field-control field-control--follow" id="regEn" placeholder="بالإنجليزي: SAIDA" dir="ltr">
+  <div class="upload-help-text">صورة الخلفية</div>
+  <input type="file" id="regFile" accept="image/*">
+  <button class="btn btn-primary btn-block" type="button" id="regSave" style="margin:12px 0">حفظ المنطقة</button>
+  <div id="regList" class="admin-list"></div>`;
+document.querySelector("#pageAdmin .admin-col").appendChild(panel);
+
+// اختيار المنطقة بفورم المطعم
+const field = document.createElement("div");
+field.className = "field";
+field.innerHTML = '<label class="field-label">المنطقة</label><select class="field-control" id="adminRegion"></select>';
+document.getElementById("adminCategory").closest(".field").before(field);
+
+// كروت المناطق تحت الضاحية
+const cards = document.createElement("div");
+document.querySelector("#pageHome .home-top").after(cards);
+
+const $ = id => document.getElementById(id);
+
+function render() {
+  cards.innerHTML = "";
+  $("regList").innerHTML = "";
+  const select = $("adminRegion");
+  const chosen = select.value;
+  select.innerHTML = "";
+  select.add(new Option("الضاحية", ""));
+
+  regions.forEach(r => {
+    select.add(new Option(r.name, r.id));
+
+    const card = document.createElement("a");
+    card.href = "javascript:void(0)";
+    card.className = "region-card rc2";
+    card.dataset.region = r.id;
+    card.style.marginTop = "16px";
+    card.innerHTML = `<img class="rc2-img" alt=""><span class="rc2-scrim"></span>
+      <span class="rc2-body"><span class="rc2-text"><span class="rc2-label">منطقة</span>
+      <span class="rc2-name"></span><span class="rc2-en"></span></span>
+      <span class="rc2-cta">تصفح المطاعم الآن</span></span>`;
+    card.querySelector("img").src = r.imgUrl || "";
+    card.querySelector(".rc2-name").textContent = r.name;
+    card.querySelector(".rc2-en").textContent = r.en || "";
+    card.onclick = () => window.openCategories();
+    cards.appendChild(card);
+
+    const row = document.createElement("div");
+    row.className = "admin-row";
+    row.innerHTML = `<div class="admin-row-main"></div>
+      <button type="button" class="btn btn-sm btn-ghost">تعديل</button>
+      <button type="button" class="btn btn-sm btn-danger">حذف</button>`;
+    row.firstChild.textContent = r.name;
+    const [edit, del] = row.querySelectorAll("button");
+    edit.onclick = () => {
+      editId = r.id;
+      $("regName").value = r.name;
+      $("regEn").value = r.en || "";
+    };
+    del.onclick = async () => {
+      const used = (window.getLoadedRestaurants() || []).some(x => x.region === r.id);
+      if (used) return window.showToast("في مطاعم بهالمنطقة، انقلها أولاً", "error");
+      if (await window.showConfirm("حذف منطقة " + r.name + "؟")) {
+        await deleteDoc(doc(db, "regions", r.id));
+      }
+    };
+    $("regList").appendChild(row);
+  });
+  select.value = chosen;
+}
+
+$("regSave").onclick = async () => {
+  const name = $("regName").value.trim();
+  const file = $("regFile").files[0];
+  if (!name) return window.showToast("اكتب اسم المنطقة", "error");
+  try {
+    const data = { name, en: $("regEn").value.trim().toUpperCase() };
+    if (file) {
+      const fileRef = ref(storage, "restaurant-images/region_imgs/cover/" + Date.now());
+      await uploadBytes(fileRef, file, { contentType: file.type });
+      data.imgUrl = await getDownloadURL(fileRef);
+    }
+    if (editId) await updateDoc(doc(db, "regions", editId), data);
+    else await addDoc(collection(db, "regions"), data);
+    editId = "";
+    $("regName").value = $("regEn").value = $("regFile").value = "";
+    window.showToast("تم حفظ المنطقة", "success");
+  } catch (e) {
+    console.error(e);
+    window.showToast("ما انحفظت: " + e.message, "error");
+  }
+};
+
+// أي منطقة انكبست
+document.addEventListener("click", e => {
+  const card = e.target.closest(".region-card");
+  if (card) localStorage.setItem("currentRegion", card.dataset.region || "");
+}, true);
+
+// عند "تعديل" مطعم، بيختار منطقتو
+document.addEventListener("click", e => {
+  const btn = e.target.closest('[data-admin-action="edit-restaurant"]');
+  if (!btn) return;
+  const r = (window.getLoadedRestaurants() || []).find(x => x.id === btn.dataset.id);
+  $("adminRegion").value = (r && r.region) || "";
+});
+
+onSnapshot(collection(db, "regions"), snap => {
+  regions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  render();
+});
+render();
