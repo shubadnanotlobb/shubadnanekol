@@ -1,0 +1,244 @@
+// ترتيب صفحة الأدمن: اختيار المنطقة، تبويبات، والمطاعم حسب القسم
+import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+const page = $("pageAdmin");
+const col = page.querySelector(".admin-col");
+const grid = page.querySelector(".admin-grid");
+const side = page.querySelector(".admin-col-side");
+const oldList = $("adminManageListContainer");
+
+let regions = [];
+let region = localStorage.getItem("adminViewRegion") || "dahye";
+let tab = "list";
+let formOpen = false;
+const openCats = new Set();
+
+const regionName = () => (region === "dahye" ? "الضاحية" : (regions.find((g) => g.id === region) || {}).name || "");
+
+function el(tag, css, text) {
+  const node = document.createElement(tag);
+  if (css) node.style.cssText = css;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function button(text, className, onclick) {
+  const b = el("button", "", text);
+  b.type = "button";
+  b.className = "btn " + className;
+  b.onclick = onclick;
+  return b;
+}
+
+// ---------- الخانات الموجودة ----------
+const panelByTitle = (title) =>
+  [...col.querySelectorAll("section.panel")].find((p) => p.querySelector(".panel-title")?.textContent.trim() === title);
+const catPanel = $("categoryFormTitle").closest(".panel");
+const formPanel = $("formTitle").closest(".panel");
+
+// عمود واحد بدل عمودين
+grid.style.gridTemplateColumns = "minmax(0,1fr)";
+grid.style.maxWidth = "720px";
+grid.style.margin = "0 auto";
+side.style.display = "none";
+
+// ---------- الرأس: المنطقة والتبويبات ----------
+const head = el("div", "margin-bottom:16px");
+const regionLabel = el("div", "margin:0 0 8px;font-size:13px;opacity:.65", "اختر المنطقة");
+const regionBar = el("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px");
+const tabBar = el("div", "display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--line-strong)");
+head.append(regionLabel, regionBar, tabBar);
+
+const statsButton = col.querySelector('button[onclick*="openStatsPage"]');
+if (statsButton) statsButton.after(head);
+else col.prepend(head);
+
+// زر الخروج بيضل ظاهر
+const logout = formPanel.querySelector('button[onclick*="logoutAdmin"]');
+if (logout) {
+  logout.className = "btn btn-danger btn-sm";
+  logout.style.cssText = "display:block;margin:0 0 12px auto";
+  col.prepend(logout);
+}
+
+// ---------- لائحة المطاعم ----------
+const listPanel = el("section");
+listPanel.className = "panel";
+const addButton = button("", "btn-primary btn-block", () => {
+  window.resetAdminForm();
+  setRegionField();
+  formOpen = true;
+  apply();
+  formPanel.scrollIntoView({ behavior: "smooth" });
+});
+const find = el("input", "margin:12px 0");
+find.className = "field-control";
+find.placeholder = "ابحث عن مطعم...";
+const groupsBox = el("div");
+listPanel.append(addButton, find, groupsBox);
+head.after(listPanel);
+
+const backButton = button("→ رجوع للائحة المطاعم", "btn-ghost btn-block", () => {
+  window.resetAdminForm();
+  formOpen = false;
+  apply();
+});
+backButton.style.marginBottom = "12px";
+formPanel.before(backButton);
+
+function setRegionField() {
+  const field = $("adminRegion");
+  if (field) field.value = region === "dahye" ? "" : region;
+}
+
+// منكبس على الأزرار الأصلية المخبّاية
+function oldAction(action, id) {
+  const b = [...oldList.querySelectorAll('[data-admin-action="' + action + '"]')].find((x) => x.dataset.id === id);
+  if (b) b.click();
+}
+
+function renderList() {
+  addButton.textContent = "+ إضافة مطعم (" + regionName() + ")";
+  groupsBox.innerHTML = "";
+  const all = window.getLoadedRestaurants ? window.getLoadedRestaurants() : null;
+  if (!all) {
+    groupsBox.append(el("div", "padding:16px 0;opacity:.6", "عم تحمّل المطاعم..."));
+    return;
+  }
+  const cats = (window.getLoadedCategories && window.getLoadedCategories()) || [];
+  const word = find.value.trim().toLowerCase();
+  const mine = all.filter((r) => (r.region || "dahye") === region && String(r.name || "").toLowerCase().includes(word));
+  const groups = cats.map((c) => ({ id: c.id, name: c.nameAr || c.nameEn || c.id, items: mine.filter((r) => r.category === c.id) }));
+  const known = new Set(cats.map((c) => c.id));
+  groups.push({ id: "-", name: "بلا قسم", items: mine.filter((r) => !known.has(r.category)) });
+
+  groups.filter((g) => g.items.length).forEach((g) => {
+    const open = !!word || openCats.has(g.id);
+    const card = el("div", "border:1px solid var(--line-strong);border-radius:12px;margin-bottom:8px;overflow:hidden");
+    const top = el("button", "display:flex;justify-content:space-between;align-items:center;width:100%;padding:15px 14px;border:0;background:var(--surface-2);color:var(--text);font:inherit;font-weight:700;cursor:pointer");
+    top.type = "button";
+    top.setAttribute("aria-expanded", String(open));
+    top.append(el("span", "", g.name + " (" + g.items.length + ")"), el("span", "color:#22c0b3", open ? "▲" : "▼"));
+    top.onclick = () => {
+      if (openCats.has(g.id)) openCats.delete(g.id); else openCats.add(g.id);
+      renderList();
+    };
+    card.append(top);
+    if (open) {
+      g.items
+        .slice()
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+        .forEach((r) => {
+          const line = el("div", "display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)");
+          line.append(
+            el("span", "flex:1;min-width:0;overflow-wrap:anywhere", r.name),
+            button("تعديل", "btn-sm btn-ghost", () => {
+              formOpen = true;
+              apply();
+              oldAction("edit-restaurant", r.id);
+              formPanel.scrollIntoView({ behavior: "smooth" });
+            }),
+            button("حذف", "btn-sm btn-danger", () => oldAction("delete-restaurant", r.id))
+          );
+          card.append(line);
+        });
+    }
+    groupsBox.append(card);
+  });
+
+  if (!groupsBox.children.length) groupsBox.append(el("div", "padding:16px 0;opacity:.6", "ما في مطاعم بهالمنطقة بعد."));
+}
+find.oninput = renderList;
+
+// ---------- شو بيبين ----------
+const show = (node, on) => {
+  if (node) node.style.display = on ? "" : "none";
+};
+
+// بخانة الإعلانات والضيع منخلّي بس زر المنطقة المختارة
+function filterRegionButtons(panel) {
+  if (!panel) return;
+  panel.querySelectorAll("button").forEach((b) => show(b, b.textContent.startsWith(regionName() + " (")));
+  panel.querySelectorAll(".upload-help-text").forEach((n) => show(n, false));
+}
+
+function apply() {
+  const ads = panelByTitle("الإعلانات");
+  const areas = panelByTitle("الضيع والأحياء");
+  const regionsPanel = panelByTitle("المناطق");
+
+  show(regionLabel, tab !== "general");
+  show(regionBar, tab !== "general");
+  show(listPanel, tab === "list" && !formOpen);
+  show(formPanel, tab === "list" && formOpen);
+  show(backButton, tab === "list" && formOpen);
+  show(ads, tab === "ads");
+  show(areas, tab === "areas");
+  show(catPanel, tab === "general");
+  show(regionsPanel, tab === "general");
+  filterRegionButtons(ads);
+  filterRegionButtons(areas);
+}
+
+function renderHead() {
+  regionBar.innerHTML = "";
+  [{ id: "dahye", name: "الضاحية" }, ...regions].forEach((g) => {
+    const on = g.id === region;
+    const b = button(g.name, "btn-ghost", () => {
+      region = g.id;
+      localStorage.setItem("adminViewRegion", region);
+      formOpen = false;
+      openCats.clear();
+      find.value = "";
+      window.resetAdminForm();
+      setRegionField();
+      refresh();
+    });
+    b.style.cssText = "min-height:50px;font-weight:700;" + (on ? "border:2px solid #19a99d;background:rgba(25,169,157,.2)" : "border:1px solid var(--line-strong)");
+    b.setAttribute("aria-pressed", String(on));
+    regionBar.append(b);
+  });
+
+  tabBar.innerHTML = "";
+  [["list", "المطاعم"], ["ads", "الإعلانات"], ["areas", "الضيع"], ["general", "عام"]].forEach(([id, name]) => {
+    const b = el("button", "flex:1;padding:12px 4px;border:0;border-bottom:3px solid " + (id === tab ? "#19a99d" : "transparent") +
+      ";background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer;opacity:" + (id === tab ? "1" : ".6"), name);
+    b.type = "button";
+    b.onclick = () => {
+      tab = id;
+      renderHead();
+      apply();
+    };
+    tabBar.append(b);
+  });
+}
+
+function refresh() {
+  renderHead();
+  renderList();
+  apply();
+}
+
+// أي تغيير باللوائح الأصلية منحدّث
+const watch = new MutationObserver(() => {
+  renderList();
+  apply();
+});
+watch.observe(oldList, { childList: true });
+watch.observe($("adminManageCategoriesContainer"), { childList: true });
+[panelByTitle("الإعلانات"), panelByTitle("الضيع والأحياء")].forEach((panel) => {
+  if (panel) new MutationObserver(() => filterRegionButtons(panel)).observe(panel, { childList: true, subtree: true });
+});
+new MutationObserver(() => {
+  if (page.classList.contains("active")) refresh();
+}).observe(page, { attributes: true, attributeFilter: ["class"] });
+
+onSnapshot(collection(getFirestore(getApp()), "regions"), (snap) => {
+  regions = snap.docs.map((d) => ({ id: d.id, name: d.data().name }));
+  if (region !== "dahye" && !regions.some((g) => g.id === region)) region = "dahye";
+  refresh();
+});
+
+refresh();
