@@ -3861,3 +3861,5 @@ button.sx-row:active{background:var(--surface-2)}
 .wlx-foot .b{animation:wlx-tw 1.3s ease-in-out infinite}
 @keyframes wlx-tw{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.wlx-snow{display:none}.wlx-foot .b{animation:none}}
+.gallery-upload-preview .gal-item{position:relative}
+.gallery-upload-preview .gal-x{position:absolute;top:4px;right:4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#e5544d;color:#fff;font-weight:700;border:0;cursor:pointer;z-index:2}
