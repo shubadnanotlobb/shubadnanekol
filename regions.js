@@ -15,7 +15,7 @@ panel.className = "panel";
 panel.innerHTML = `
   <h3 class="panel-title">المناطق</h3>
   <input class="field-control" id="regName" placeholder="اسم المنطقة ">
-  <input class="field-control field-control--follow" id="regEn" placeholder="بالإنجليزيENGLISH" dir="ltr">
+  <input class="field-control field-control--follow" id="regEn" placeholder="ENGLISH" dir="ltr">
   <div class="upload-help-text">صورة الخلفية</div>
   <input type="file" id="regFile" accept="image/*">
   <button class="btn btn-primary btn-block" type="button" id="regSave" style="margin:12px 0">حفظ المنطقة</button>
