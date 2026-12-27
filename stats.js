@@ -187,14 +187,25 @@ async function loadStatsPage() {
       statCard(sumBy(rows, "menuClicks"), "فتحوا المنيو") +
       statCard(sumBy(rows, "locationClicks"), "فتحوا الموقع");
 
-    list.innerHTML = rows.length
-      ? '<div class="sx-scroll"><div class="sx-table">' + headHtml("المطعم") +
-          rows.map((r) =>
-            '<button type="button" class="sx-row" data-stats-rest="' + esc(r.id) + '">' +
-              '<span class="sx-name">' + esc(r.name) + "</span>" + cellsHtml(r) +
-            "</button>").join("") +
-        "</div></div>"
-      : '<div class="admin-list-note">ما في مطاعم بعد.</div>';
+      const regSnap = await getDocs(collection(db, "regions"));
+    const regions = [{ id: "", name: "الضاحية" }].concat(
+      regSnap.docs.map((d) => ({ id: d.id, name: d.data().name })));
+    const regionOf = {};
+    restaurants.forEach((r) => { regionOf[r.id] = r.region || ""; });
+
+    list.innerHTML = regions.map((g) => {
+      const items = rows.filter((r) => regionOf[r.id] === g.id);
+      return '<h3 class="panel-title" style="margin:20px 0 8px">' + esc(g.name) +
+        " (زيارات " + sumBy(items, "views") + "، واتساب " + sumBy(items, "whatsappClicks") + ")</h3>" +
+        (items.length
+          ? '<div class="sx-scroll"><div class="sx-table">' + headHtml("المطعم") +
+              items.map((r) =>
+                '<button type="button" class="sx-row" data-stats-rest="' + esc(r.id) + '">' +
+                  '<span class="sx-name">' + esc(r.name) + "</span>" + cellsHtml(r) +
+                "</button>").join("") +
+            "</div></div>"
+          : '<div class="admin-list-note">ما في مطاعم بهالمنطقة بعد.</div>');
+    }).join("");
   } catch (e) {
     console.error("loadStatsPage:", e);
     list.innerHTML = '<div class="admin-list-note">تعذّر تحميل الإحصائيات. تأكد من قواعد Firestore.</div>';
