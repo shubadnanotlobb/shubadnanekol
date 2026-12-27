@@ -1891,6 +1891,7 @@ async function saveRestaurantToFirebase() {
 
     const restaurantData = {
         region: document.getElementById("adminRegion")?.value || "",
+            closedDays: getClosedDays(),
       category,
 
       name,
