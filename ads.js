@@ -43,7 +43,7 @@ function show() {
   // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
   (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
     const slide = document.createElement("div");
-    slide.style.cssText = "position:relative;flex:0 0 100%;height:100px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
+    slide.style.cssText = "position:relative;flex:0 0 100%;height:135px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.18) saturate(1.25)">' +
       '<div dir="auto" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(0,0,0,.12);color:#fff;font-weight:800;font-size:22px;text-shadow:0 0 10px rgba(0,0,0,.9),0 2px 4px #000"></div>';
     slide.firstChild.src = ad.img;
