@@ -3607,7 +3607,7 @@ function renderRestaurantsList(
   let filtered =
     allRestaurants.filter(
            r =>
-                (r.category === currentCategoryFilter || window.inArea?.(r.id, currentCategoryFilter)) &&
+                       (window.areaFilter ? window.areaFilter(r.id) : r.category === currentCategoryFilter) &&
         (r.region || "") === (localStorage.getItem("currentRegion") || "")
     );
 
