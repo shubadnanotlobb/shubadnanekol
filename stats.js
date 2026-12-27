@@ -287,17 +287,16 @@ async function loadStatsPage() {
         b.onclick = () => draw(b.getAttribute("data-region-tab"));
       });
 
-      summary.innerHTML =
-        (sel === "all"
-          ? statCard(site.visits || 0, "زيارات الموقع") +
-            statCard(site.uniqueVisitors || 0, "أشخاص فتحوا الموقع")
-                    : statCard((seen[sel || "dahye"] || {}).uniqueVisitors || 0, "أشخاص فاتوا على المنطقة") +
-            statCard((seen[sel || "dahye"] || {}).visits || 0, "مرات الدخول") +
-            statCard(items.length, "عدد المطاعم")) +
-        statCard(sumBy(items, "views"), "فتحوا مطاعم") +
-        statCard(sumBy(items, "whatsappClicks"), "ضغطوا واتساب") +
-        statCard(sumBy(items, "menuClicks"), "فتحوا المنيو") +
-        statCard(sumBy(items, "locationClicks"), "فتحوا الموقع");
+      const isAll = sel === "all";
+      const seenNow = seen[sel || "dahye"] || {};
+      summary.innerHTML = summaryCardsHtml({
+        unique: isAll ? (site.uniqueVisitors || 0) : (seenNow.uniqueVisitors || 0),
+        visits: isAll ? (site.visits || 0) : (seenNow.visits || 0),
+        wa: sumBy(items, "whatsappClicks"),
+        views: sumBy(items, "views"),
+        loc: sumBy(items, "locationClicks"),
+        menu: sumBy(items, "menuClicks")
+      });
 
       list.innerHTML = items.length
         ? '<div class="sx-scroll"><div class="sx-table">' + headHtml("المطعم") +
