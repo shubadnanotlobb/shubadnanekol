@@ -25,7 +25,8 @@ track.style.cssText = "display:flex;overflow-x:auto;scroll-snap-type:x mandatory
 box.append(track);
 page.prepend(box);
 
-const current = () => (track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
+const slideWidth = () => (track.firstElementChild ? track.firstElementChild.getBoundingClientRect().width : 0);
+const current = () => (slideWidth() ? Math.round(track.scrollLeft / slideWidth()) : 0);
 
 let size = 0;
 let home = 0;
@@ -34,8 +35,11 @@ let idle = 0;
 
 // لما يوقف السكرول منرجع بهدوء عالنسخة اللي بالنص (نفس الصورة، ما حدا بيحس)
 function recenter() {
-  if (size < 2 || !track.clientWidth || touching) return;
-  const target = (home + (current() % size)) * track.clientWidth;
+  if (size < 2 || !slideWidth() || touching) return;
+  // منرجع عالنص بس لما نقرّب من الأطراف
+  const i = current();
+  if (i >= size && i < track.children.length - size) return;
+  const target = (home + (i % size)) * slideWidth();
   if (Math.abs(track.scrollLeft - target) > 1) track.scrollLeft = target;
 }
 
@@ -76,7 +80,7 @@ function show() {
   });
   stopSlide();
   home = size * Math.floor(copies / 2);
-  track.scrollLeft = home * track.clientWidth;
+  track.scrollLeft = home * slideWidth();
   schedule(4000);
 }
 
@@ -121,7 +125,10 @@ function schedule(delay) {
     const count = track.children.length;
     if (count > 1 && track.clientWidth && !touching) {
       if (current() >= count - 1) recenter();
-      slideTo((current() + 1) * track.clientWidth);
+      const next = current() + 1;
+      // منحمّل صورة الإعلان الجايي قبل ما يوصل
+      [track.children[next], track.children[next + 1]].forEach((el) => { if (el) el.firstChild.loading = "eager"; });
+      slideTo(next * slideWidth());
     }
     schedule(4000);
   }, delay);
