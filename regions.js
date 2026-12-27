@@ -75,7 +75,11 @@ function render() {
           "@media (prefers-reduced-motion:reduce){.sbn-soon-txt{animation:none}}";
         document.head.appendChild(st);
       }
-      card.insertAdjacentHTML("beforeend", '<span aria-hidden="true" style="position:absolute;inset:0;background:rgba(0,0,0,.22);border-radius:inherit"></span>' +
+      const soonImg = card.querySelector("img");
+      if (soonImg) soonImg.style.filter = "brightness(1.3)";
+      const soonScrim = card.querySelector(".rc2-scrim");
+      if (soonScrim) soonScrim.style.display = "none";
+      card.insertAdjacentHTML("beforeend",
         '<span class="sbn-soon-wrap"><span class="sbn-soon-txt">Coming soon</span></span>');
       card.setAttribute("aria-disabled", "true");
     }
