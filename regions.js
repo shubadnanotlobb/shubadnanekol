@@ -129,3 +129,22 @@ onSnapshot(collection(db, "regions"), snap => {
   render();
 });
 render();
+// عدّاد الأشخاص لكل منطقة
+import { setDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+document.addEventListener("click", (e) => {
+  const card = e.target.closest(".region-card");
+  if (!card || localStorage.getItem("shu_is_admin") === "1") return;
+
+  const id = card.dataset.region || "dahye";
+  if (sessionStorage.getItem("visit_region_" + id)) return;
+  sessionStorage.setItem("visit_region_" + id, "1");
+
+  const isNew = !localStorage.getItem("seen_region_" + id);
+  localStorage.setItem("seen_region_" + id, "1");
+
+  setDoc(doc(db, "stats_regions", id), {
+    visits: increment(1),
+    uniqueVisitors: increment(isNew ? 1 : 0)
+  }, { merge: true }).catch((err) => console.warn("region stats:", err));
+});
