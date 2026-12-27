@@ -187,25 +187,53 @@ async function loadStatsPage() {
       statCard(sumBy(rows, "menuClicks"), "فتحوا المنيو") +
       statCard(sumBy(rows, "locationClicks"), "فتحوا الموقع");
 
-      const regSnap = await getDocs(collection(db, "regions"));
-    const regions = [{ id: "", name: "الضاحية" }].concat(
+    const regSnap = await getDocs(collection(db, "regions"));
+    const regions = [{ id: "all", name: "كل المناطق" }, { id: "", name: "الضاحية" }].concat(
       regSnap.docs.map((d) => ({ id: d.id, name: d.data().name })));
     const regionOf = {};
     restaurants.forEach((r) => { regionOf[r.id] = r.region || ""; });
 
-    list.innerHTML = regions.map((g) => {
-      const items = rows.filter((r) => regionOf[r.id] === g.id);
-      return '<h3 class="panel-title" style="margin:20px 0 8px">' + esc(g.name) +
-        " (زيارات " + sumBy(items, "views") + "، واتساب " + sumBy(items, "whatsappClicks") + ")</h3>" +
-        (items.length
-          ? '<div class="sx-scroll"><div class="sx-table">' + headHtml("المطعم") +
-              items.map((r) =>
-                '<button type="button" class="sx-row" data-stats-rest="' + esc(r.id) + '">' +
-                  '<span class="sx-name">' + esc(r.name) + "</span>" + cellsHtml(r) +
-                "</button>").join("") +
-            "</div></div>"
-          : '<div class="admin-list-note">ما في مطاعم بهالمنطقة بعد.</div>');
-    }).join("");
+    let bar = $("sx-regions");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "sx-regions";
+      bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px";
+      summary.before(bar);
+    }
+
+    const draw = (sel) => {
+      if (!regions.some((g) => g.id === sel)) sel = "all";
+      window.sxRegion = sel;
+      const items = sel === "all" ? rows : rows.filter((r) => regionOf[r.id] === sel);
+
+      bar.innerHTML = regions.map((g) =>
+        '<button type="button" class="btn btn-sm ' + (g.id === sel ? "btn-primary" : "btn-ghost") +
+        '" data-region-tab="' + esc(g.id) + '">' + esc(g.name) + "</button>").join("");
+      bar.querySelectorAll("button").forEach((b) => {
+        b.onclick = () => draw(b.getAttribute("data-region-tab"));
+      });
+
+      summary.innerHTML =
+        (sel === "all"
+          ? statCard(site.visits || 0, "زيارات الموقع") +
+            statCard(site.uniqueVisitors || 0, "أشخاص فتحوا الموقع")
+          : statCard(items.length, "عدد المطاعم")) +
+        statCard(sumBy(items, "views"), "فتحوا مطاعم") +
+        statCard(sumBy(items, "whatsappClicks"), "ضغطوا واتساب") +
+        statCard(sumBy(items, "menuClicks"), "فتحوا المنيو") +
+        statCard(sumBy(items, "locationClicks"), "فتحوا الموقع");
+
+      list.innerHTML = items.length
+        ? '<div class="sx-scroll"><div class="sx-table">' + headHtml("المطعم") +
+            items.map((r) =>
+              '<button type="button" class="sx-row" data-stats-rest="' + esc(r.id) + '">' +
+                '<span class="sx-name">' + esc(r.name) + "</span>" + cellsHtml(r) +
+              "</button>").join("") +
+          "</div></div>"
+        : '<div class="admin-list-note">ما في مطاعم بهالمنطقة بعد.</div>';
+    };
+
+    draw(window.sxRegion === undefined ? "all" : window.sxRegion);
   } catch (e) {
     console.error("loadStatsPage:", e);
     list.innerHTML = '<div class="admin-list-note">تعذّر تحميل الإحصائيات. تأكد من قواعد Firestore.</div>';
