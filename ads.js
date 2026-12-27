@@ -27,6 +27,18 @@ page.prepend(box);
 
 const current = () => (track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
 
+let size = 0;
+let home = 0;
+let touching = false;
+let idle = 0;
+
+// لما يوقف السكرول منرجع بهدوء عالنسخة اللي بالنص (نفس الصورة، ما حدا بيحس)
+function recenter() {
+  if (size < 2 || !track.clientWidth || touching) return;
+  const target = (home + (current() % size)) * track.clientWidth;
+  if (Math.abs(track.scrollLeft - target) > 1) track.scrollLeft = target;
+}
+
 function show() {
   const here = localStorage.getItem("currentRegion") || "dahye";
   const all = restaurants();
@@ -40,8 +52,10 @@ function show() {
     .filter(Boolean);
   box.style.display = list.length ? "block" : "none";
   track.innerHTML = "";
-  // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
-  (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
+  // منكرّر اللائحة كتير مرات ومنبلّش بالنص، حتى يضل السكرول ماشي بالاتجاهين
+  size = list.length;
+  const copies = size > 1 ? Math.max(3, Math.ceil(60 / size) | 1) : 1;
+  Array.from({ length: copies }, () => list).flat().forEach((ad) => {
     const slide = document.createElement("div");
     slide.style.cssText = "position:relative;flex:0 0 100%;height:170px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
@@ -61,7 +75,8 @@ function show() {
     track.appendChild(slide);
   });
   stopSlide();
-  track.scrollLeft = 0;
+  home = size * Math.floor(copies / 2);
+  track.scrollLeft = home * track.clientWidth;
 }
 
 let frame = 0;
@@ -80,7 +95,7 @@ function slideTo(target) {
     const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     track.scrollLeft = from + (target - from) * eased;
     if (t < 1) frame = requestAnimationFrame(step);
-    else stopSlide();
+    else { stopSlide(); recenter(); }
   };
   frame = requestAnimationFrame(step);
 }
@@ -88,11 +103,20 @@ function slideTo(target) {
 ["touchstart", "touchmove", "touchend", "pointerdown", "wheel"].forEach((type) =>
   track.addEventListener(type, () => { lastTouch = Date.now(); stopSlide(); }, { passive: true }));
 
+const settle = () => {
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (Date.now() - lastTouch > 100) recenter(); else settle(); }, 150);
+};
+track.addEventListener("scroll", settle, { passive: true });
+track.addEventListener("touchstart", () => { touching = true; }, { passive: true });
+["touchend", "touchcancel"].forEach((type) =>
+  track.addEventListener(type, () => { touching = false; settle(); }, { passive: true }));
+
 // بيقلب لحاله كل 4 ثواني، وبيوقف شوي إذا الزبون سحب بإيده
 setInterval(() => {
   const count = track.children.length;
   if (count < 2 || !track.clientWidth || Date.now() - lastTouch < 5000) return;
-  if (current() >= count - 1) track.scrollLeft = 0;
+  if (current() >= count - 1) recenter();
   slideTo((current() + 1) * track.clientWidth);
 }, 4000);
 
