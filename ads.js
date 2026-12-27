@@ -46,7 +46,7 @@ function show() {
     slide.style.cssText = "position:relative;flex:0 0 100%;height:170px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
       '<div style="position:absolute;inset:0;background:linear-gradient(to right,rgba(0,0,0,.8),rgba(0,0,0,.45) 45%,transparent 75%)"></div>' +
-      '<div dir="rtl" style="position:absolute;top:0;bottom:0;left:14px;width:68%;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:5px;line-height:1.25">' +
+      '<div dir="rtl" style="position:absolute;top:0;bottom:8px;left:14px;width:68%;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;gap:5px;line-height:1.25">' +
       '<div data-ar style="color:#e9c987;font-weight:800;font-size:24px"></div>' +
       '<div data-en dir="auto" style="color:#e9c987;font-weight:700;font-size:17px"></div>' +
       '<span style="background:#dcb978;color:#1c1408;font-weight:700;font-size:11px;padding:2px 12px;border-radius:20px">الأكثر مبيعاً ★</span>' +
