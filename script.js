@@ -1228,11 +1228,8 @@ function resetAdminForm() {
   }
 
 
-  if (galleryPreview) {
-
-    galleryPreview.innerHTML = "";
-
-  }
+   pendingGalleryFiles = [];
+  renderGalleryPreview();
 
 
   if (formTitle)
@@ -4620,10 +4617,8 @@ function editRestaurant(
   }
 
 
-  if (galleryPreview)
-
-    galleryPreview.innerHTML =
-      "";
+   pendingGalleryFiles = [];
+  renderGalleryPreview();
 
 }
 
