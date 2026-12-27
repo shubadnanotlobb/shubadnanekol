@@ -157,7 +157,8 @@ const catsDoc = doc(getFirestore(getApp()), "settings", "regionCats");
 let hidden = {}; // { المنطقة: [الأقسام المشالة] }
 let genRegion = ""; // المنطقة المفتوحة بخانة "عام"
 let genMenu = false;
-let genCat = ""; // القسم المفتوح لنشوف مطاعمو
+let only = {}; // { القسم: المنطقة } للأقسام المضافة لمنطقة وحدة
+let pending = null; // قسم جديد عم ينحفظ
 
 const catsPanel = el("section");
 catsPanel.className = "panel";
@@ -166,16 +167,46 @@ catPanel.before(catsPanel);
 const allCats = () => (window.getLoadedCategories && window.getLoadedCategories()) || [];
 const allRegions = () => [{ id: "dahye", name: "الضاحية" }, ...regions];
 
-async function setHidden(regionId, list, done) {
+const visibleIn = (c, regionId) => !(hidden[regionId] || []).includes(c.id) && (!only[c.id] || only[c.id] === regionId);
+
+async function saveRegionCats(changes, done) {
   try {
-    await setDoc(catsDoc, { hidden: { ...hidden, [regionId]: list } });
-    window.showToast(done, "success");
+    await setDoc(catsDoc, { hidden, only, ...changes });
+    if (done) window.showToast(done, "success");
   } catch (e) {
     window.showToast("ما انحفظ: " + e.message, "error");
   }
 }
 
+// لائحة المنطقة المختارة تحت فورم القسم، بدل اللائحة العامة
+const oldCats = $("adminManageCategoriesContainer");
+[...catPanel.querySelectorAll(".divider, .panel-subtitle"), oldCats].forEach((n) => (n.style.display = "none"));
+const scopeNote = el("div", "margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(25,169,157,.15);font-weight:700");
+catPanel.prepend(scopeNote);
+const regionCats = el("div", "margin-top:18px");
+catPanel.append(regionCats);
+
+function oldCatAction(action, id) {
+  const b = [...oldCats.querySelectorAll('[data-admin-action="' + action + '"]')].find((x) => x.dataset.id === id);
+  if (b) b.click();
+}
+
+// قسم جديد بينضاف للمنطقة المفتوحة بس
+catPanel.querySelector('button[onclick*="saveCategoryToFirebase"]')?.addEventListener("click", () => {
+  pending = $("editCatDocId").value ? null : { region: genRegion, known: new Set(allCats().map((c) => c.id)) };
+}, true);
+
+function claimNewCategory() {
+  if (!pending) return;
+  const fresh = allCats().filter((c) => !pending.known.has(c.id));
+  if (!fresh.length) return;
+  fresh.forEach((c) => (only = { ...only, [c.id]: pending.region }));
+  pending = null;
+  saveRegionCats({});
+}
+
 function renderCats() {
+  claimNewCategory();
   const current = allRegions().find((g) => g.id === genRegion);
   catsPanel.innerHTML = "";
 
@@ -198,44 +229,47 @@ function renderCats() {
       item.onclick = () => {
         genRegion = g.id;
         genMenu = false;
-        genCat = "";
+        pending = null;
+        window.resetCategoryForm();
         renderCats();
+        apply();
       };
       list.append(item);
     });
     catsPanel.append(list);
-    return;
   }
-  if (!current) return;
 
-  const off = hidden[current.id] || [];
-  const rests = ((window.getLoadedRestaurants && window.getLoadedRestaurants()) || []).filter((r) => (r.region || "dahye") === current.id);
+  regionCats.innerHTML = "";
+  if (!current) return;
+  scopeNote.textContent = "أقسام " + current.name;
+  regionCats.append(el("h4", "margin:0 0 8px", "أقسام " + current.name + " المنشورة"));
 
   allCats().forEach((c) => {
+    // قسم خاص بمنطقة تانية ما بيبين هون
+    if (only[c.id] && only[c.id] !== current.id) return;
     const name = c.nameAr || c.nameEn || c.id;
-    const removed = off.includes(c.id);
-    const items = rests.filter((r) => r.category === c.id);
-    const line = el("div", "display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)");
-    const title = el("button", "flex:1;padding:6px 0;border:0;background:none;color:var(--text);font-family:inherit;font-size:15px;font-weight:700;text-align:right;cursor:pointer;opacity:" + (removed ? ".4" : "1"),
-      name + " (" + items.length + ")" + (removed ? " - مشال" : ""));
-    title.type = "button";
-    title.onclick = () => {
-      genCat = genCat === c.id ? "" : c.id;
-      renderCats();
-    };
-    const action = removed
-      ? button("رجّع", "btn-sm btn-ghost", () => setHidden(current.id, off.filter((x) => x !== c.id), "رجع القسم"))
-      : button("امحي", "btn-sm btn-danger", async () => {
+    const removed = !visibleIn(c, current.id);
+    const line = el("div", "display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)");
+    line.append(el("span", "flex:1;font-weight:700;opacity:" + (removed ? ".4" : "1"), name + (removed ? " - ممحي" : "")));
+    const others = (hidden[current.id] || []).filter((x) => x !== c.id);
+    if (removed) {
+      line.append(button("رجّع", "btn-sm btn-ghost", () => saveRegionCats({ hidden: { ...hidden, [current.id]: others } }, "رجع القسم")));
+    } else {
+      line.append(
+        button("تعديل", "btn-sm btn-ghost", () => {
+          oldCatAction("edit-category", c.id);
+          catPanel.scrollIntoView({ behavior: "smooth" });
+        }),
+        button("امحي", "btn-sm btn-danger", async () => {
+          // قسم خاص بهالمنطقة: بينمحى كلياً
+          if (only[c.id]) return oldCatAction("delete-category", c.id);
           if (await window.showConfirm("امحي قسم " + name + " من " + current.name + " بس؟")) {
-            await setHidden(current.id, [...off, c.id], "انمحى من " + current.name);
+            await saveRegionCats({ hidden: { ...hidden, [current.id]: [...others, c.id] } }, "انمحى من " + current.name);
           }
-        });
-    line.append(title, action);
-    catsPanel.append(line);
-    if (genCat === c.id) {
-      items.forEach((r) => catsPanel.append(el("div", "padding:8px 18px;opacity:.75;font-size:14px;border-bottom:1px solid var(--line)", r.name)));
-      if (!items.length) catsPanel.append(el("div", "padding:8px 18px;opacity:.5;font-size:14px", "ما في مطاعم بعد"));
+        })
+      );
     }
+    regionCats.append(line);
   });
 }
 
@@ -243,11 +277,12 @@ function renderCats() {
 const catGrid = $("categoriesGridContainer");
 function filterSiteCats() {
   if (!catGrid) return;
-  const off = hidden[localStorage.getItem("currentRegion") || "dahye"] || [];
-  const names = new Set();
-  allCats().filter((c) => off.includes(c.id)).forEach((c) => [c.nameAr, c.nameEn].forEach((n) => n && names.add(n.trim())));
+  const here = localStorage.getItem("currentRegion") || "dahye";
+  const off = allCats().filter((c) => !visibleIn(c, here));
   catGrid.querySelectorAll(".category-card").forEach((card) => {
-    const hide = [...card.querySelectorAll(".cat-body *")].some((n) => names.has(n.textContent.trim()));
+    const texts = [...card.querySelectorAll(".cat-body *")].map((n) => n.textContent.trim());
+    const src = card.querySelector("img")?.getAttribute("src") || "";
+    const hide = off.some((c) => (!src || src === c.imgUrl) && [c.nameAr, c.nameEn].some((n) => n && texts.includes(n.trim())));
     card.style.display = hide ? "none" : "";
   });
 }
@@ -281,7 +316,7 @@ function apply() {
   show(ads, tab === "ads");
   show(areas, tab === "areas");
   show(catsPanel, tab === "general");
-  show(catPanel, tab === "general");
+  show(catPanel, tab === "general" && !!genRegion);
   show(regionsPanel, tab === "general");
   filterRegionButtons(ads);
   filterRegionButtons(areas);
@@ -350,6 +385,7 @@ onSnapshot(collection(getFirestore(getApp()), "regions"), (snap) => {
 
 onSnapshot(catsDoc, (snap) => {
   hidden = (snap.exists() && snap.data().hidden) || {};
+  only = (snap.exists() && snap.data().only) || {};
   renderCats();
   filterSiteCats();
 });
