@@ -294,3 +294,12 @@ onSnapshot(areasDoc, (snap) => {
   if (view && view.draw) view.draw();
   if (page.classList.contains("active")) showSelected();
 });
+
+// فوق صفحة الأقسام: اسم المنطقة اللي كبستها بدل "الأقسام"
+const appTitle = $("headerTitleText");
+new MutationObserver(() => {
+  if (!appTitle || !page.classList.contains("active")) return;
+  const id = localStorage.getItem("currentRegion") || "";
+  if (!id || id === "dahye") appTitle.textContent = "الضاحية";
+  else appTitle.textContent = (regions.find((g) => g.id === id) || {}).name || "الأقسام";
+}).observe(page, { attributes: true, attributeFilter: ["class"] });
