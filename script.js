@@ -3607,7 +3607,7 @@ function renderRestaurantsList(
   let filtered =
     allRestaurants.filter(
            r =>
-        r.category === currentCategoryFilter &&
+                (r.category === currentCategoryFilter || window.inArea?.(r.id, currentCategoryFilter)) &&
         (r.region || "") === (localStorage.getItem("currentRegion") || "")
     );
 
@@ -3842,7 +3842,7 @@ function fillRestaurantProfileDOM(r) {
   /* --- Open / closed status chip --- */
   const statusEl = document.getElementById("profileStatus");
   if (statusEl) {
-    const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24);
+        const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays);
     const openAt = format12HourTime(r.openTime || "");
     const closeAt = format12HourTime(r.closeTime || "");
 
