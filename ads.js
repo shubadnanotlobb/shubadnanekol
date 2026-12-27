@@ -18,10 +18,10 @@ const allRegions = () => [{ id: "dahye", name: "الضاحية" }, ...regions];
 // ---------- الكارت فوق صفحة الأقسام ----------
 const page = $("pageCategories");
 const box = document.createElement("div");
-box.style.cssText = "display:none;width:90%;margin:0 auto 14px";
+box.style.cssText = "display:none;width:96%;margin:4px auto 18px";
 const track = document.createElement("div");
 track.dir = "ltr";
-track.style.cssText = "display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:0";
+track.style.cssText = "display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:0;border:2px solid #35c9ff;box-shadow:0 0 16px 2px rgba(53,201,255,.65)";
 box.append(track);
 page.prepend(box);
 
@@ -43,9 +43,9 @@ function show() {
   // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
   (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
     const slide = document.createElement("div");
-    slide.style.cssText = "position:relative;flex:0 0 100%;height:115px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
-    slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
-      '<div dir="auto" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:22px"></div>';
+    slide.style.cssText = "position:relative;flex:0 0 100%;height:100px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
+    slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.18) saturate(1.25)">' +
+      '<div dir="auto" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(0,0,0,.12);color:#fff;font-weight:800;font-size:22px;text-shadow:0 0 10px rgba(0,0,0,.9),0 2px 4px #000"></div>';
     slide.firstChild.src = ad.img;
     slide.lastChild.textContent = ad.name;
     slide.onclick = (e) => {
