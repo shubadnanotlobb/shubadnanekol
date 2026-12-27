@@ -28,9 +28,13 @@ field.className = "field";
 field.innerHTML = '<label class="field-label">المنطقة</label><select class="field-control" id="adminRegion"></select>';
 document.getElementById("adminCategory").closest(".field").before(field);
 
-// كروت المناطق تحت الضاحية
+// كروت المناطق تحت الضاحية، وخدمة العملاء بعدهن
 const cards = document.createElement("div");
-document.querySelector("#pageHome .home-top").after(cards);
+const hero = document.querySelector("#pageHome .home-top .region-card");
+const column = document.createElement("div");
+column.style.minWidth = "0";
+hero.before(column);
+column.append(hero, cards);
 
 const $ = id => document.getElementById(id);
 
