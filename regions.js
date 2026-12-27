@@ -61,16 +61,33 @@ function render() {
     card.querySelector("img").src = r.imgUrl || "";
     card.querySelector(".rc2-name").textContent = r.name;
     card.querySelector(".rc2-en").textContent = r.en || "";
-    card.onclick = () => window.openCategories();
+    // قريباً: الكارت بغشاء أسود خفيف، وما بينفتح
+    if (r.soon) {
+      card.classList.add("is-soon");
+      card.style.cssText += ";position:relative;opacity:.55;pointer-events:none";
+      card.insertAdjacentHTML("beforeend", '<span aria-hidden="true" style="position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:inherit"></span>' +
+        '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;letter-spacing:.5px">Coming soon</span>');
+      card.setAttribute("aria-disabled", "true");
+    }
+    card.onclick = () => { if (!r.soon) window.openCategories(); };
     cards.appendChild(card);
 
     const row = document.createElement("div");
     row.className = "admin-row";
     row.innerHTML = `<div class="admin-row-main"></div>
       <button type="button" class="btn btn-sm btn-ghost">تعديل</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-soon>${r.soon ? "افتحها" : "Coming soon"}</button>
       <button type="button" class="btn btn-sm btn-danger">حذف</button>`;
     row.firstChild.textContent = r.name;
-    const [edit, del] = row.querySelectorAll("button");
+    const [edit, soonBtn, del] = row.querySelectorAll("button");
+    soonBtn.onclick = async () => {
+      try {
+        await updateDoc(doc(db, "regions", r.id), { soon: !r.soon });
+        window.showToast(r.soon ? "انفتحت للزبائن" : "صارت Coming soon", "success");
+      } catch (e) {
+        window.showToast("ما انحفظ: " + e.message, "error");
+      }
+    };
     edit.onclick = () => {
       editId = r.id;
       $("regName").value = r.name;
