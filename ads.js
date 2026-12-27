@@ -77,6 +77,7 @@ function show() {
   stopSlide();
   home = size * Math.floor(copies / 2);
   track.scrollLeft = home * track.clientWidth;
+  schedule(4000);
 }
 
 let frame = 0;
@@ -101,7 +102,7 @@ function slideTo(target) {
 }
 
 ["touchstart", "touchmove", "touchend", "pointerdown", "wheel"].forEach((type) =>
-  track.addEventListener(type, () => { lastTouch = Date.now(); stopSlide(); }, { passive: true }));
+  track.addEventListener(type, () => { lastTouch = Date.now(); stopSlide(); schedule(5000); }, { passive: true }));
 
 const settle = () => {
   clearTimeout(idle);
@@ -110,15 +111,22 @@ const settle = () => {
 track.addEventListener("scroll", settle, { passive: true });
 track.addEventListener("touchstart", () => { touching = true; }, { passive: true });
 ["touchend", "touchcancel"].forEach((type) =>
-  track.addEventListener(type, () => { touching = false; settle(); }, { passive: true }));
+  track.addEventListener(type, () => { touching = false; settle(); schedule(5000); }, { passive: true }));
 
-// بيقلب لحاله كل 4 ثواني، وبيوقف شوي إذا الزبون سحب بإيده
-setInterval(() => {
-  const count = track.children.length;
-  if (count < 2 || !track.clientWidth || Date.now() - lastTouch < 5000) return;
-  if (current() >= count - 1) recenter();
-  slideTo((current() + 1) * track.clientWidth);
-}, 4000);
+// بيقلب لحاله كل 4 ثواني، وبعد السحب بالإيد بينطر 5 ثواني وبيكمّل
+let timer = 0;
+function schedule(delay) {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const count = track.children.length;
+    if (count > 1 && track.clientWidth && !touching) {
+      if (current() >= count - 1) recenter();
+      slideTo((current() + 1) * track.clientWidth);
+    }
+    schedule(4000);
+  }, delay);
+}
+schedule(4000);
 
 // كل ما نفتح صفحة الأقسام منعرض إعلانات المنطقة المختارة
 let wasOpen = false;
