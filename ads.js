@@ -18,7 +18,7 @@ const allRegions = () => [{ id: "dahye", name: "الضاحية" }, ...regions];
 // ---------- الكارت فوق صفحة الأقسام ----------
 const page = $("pageCategories");
 const box = document.createElement("div");
-box.style.cssText = "display:none;margin-bottom:14px";
+box.style.cssText = "display:none;width:68%;max-width:260px;margin:0 auto 14px";
 const track = document.createElement("div");
 track.dir = "ltr";
 track.style.cssText = "display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:16px";
@@ -43,7 +43,7 @@ function show() {
   // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
   (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
     const slide = document.createElement("div");
-    slide.style.cssText = "position:relative;flex:0 0 100%;height:120px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
+    slide.style.cssText = "position:relative;flex:0 0 100%;height:150px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
       '<div dir="auto" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:22px"></div>';
     slide.firstChild.src = ad.img;
