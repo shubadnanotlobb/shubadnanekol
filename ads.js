@@ -22,20 +22,10 @@ box.style.cssText = "display:none;margin-bottom:14px";
 const track = document.createElement("div");
 track.dir = "ltr";
 track.style.cssText = "display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:16px";
-const dots = document.createElement("div");
-dots.dir = "ltr";
-dots.style.cssText = "display:flex;justify-content:center;gap:5px;margin-top:8px";
-box.append(track, dots);
+box.append(track);
 page.prepend(box);
 
 const current = () => (track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
-
-function paintDots() {
-  [...dots.children].forEach((d, i) => {
-    d.style.width = i === current() ? "16px" : "6px";
-    d.style.opacity = i === current() ? "1" : ".4";
-  });
-}
 
 function show() {
   const here = localStorage.getItem("currentRegion") || "dahye";
@@ -50,8 +40,8 @@ function show() {
     .filter(Boolean);
   box.style.display = list.length ? "block" : "none";
   track.innerHTML = "";
-  dots.innerHTML = "";
-  list.forEach((ad) => {
+  // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
+  (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
     const slide = document.createElement("div");
     slide.style.cssText = "position:relative;flex:0 0 100%;height:120px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
@@ -63,26 +53,41 @@ function show() {
       if (r) window.openRestaurantProfile(r, e);
     };
     track.appendChild(slide);
-    if (list.length > 1 && list.length <= 10) {
-      const dot = document.createElement("span");
-      dot.style.cssText = "height:6px;border-radius:3px;background:currentColor;transition:width .3s";
-      dots.appendChild(dot);
-    }
   });
+  stopSlide();
   track.scrollLeft = 0;
-  paintDots();
 }
 
-track.addEventListener("scroll", paintDots, { passive: true });
+let frame = 0;
+function stopSlide() {
+  cancelAnimationFrame(frame);
+  track.style.scrollSnapType = "x mandatory";
+}
+
+// سكرول ناعم للإعلان اللي بعدو
+function slideTo(target) {
+  const from = track.scrollLeft;
+  const start = performance.now();
+  track.style.scrollSnapType = "none";
+  const step = (now) => {
+    const t = Math.min(Math.max((now - start) / 800, 0), 1);
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    track.scrollLeft = from + (target - from) * eased;
+    if (t < 1) frame = requestAnimationFrame(step);
+    else stopSlide();
+  };
+  frame = requestAnimationFrame(step);
+}
+
 ["touchstart", "touchmove", "touchend", "pointerdown", "wheel"].forEach((type) =>
-  track.addEventListener(type, () => { lastTouch = Date.now(); }, { passive: true }));
+  track.addEventListener(type, () => { lastTouch = Date.now(); stopSlide(); }, { passive: true }));
 
 // بيقلب لحاله كل 4 ثواني، وبيوقف شوي إذا الزبون سحب بإيده
 setInterval(() => {
   const count = track.children.length;
   if (count < 2 || !track.clientWidth || Date.now() - lastTouch < 5000) return;
-  const next = (current() + 1) % count;
-  track.scrollTo({ left: next * track.clientWidth, behavior: next ? "smooth" : "auto" });
+  if (current() >= count - 1) track.scrollLeft = 0;
+  slideTo((current() + 1) * track.clientWidth);
 }, 4000);
 
 // كل ما نفتح صفحة الأقسام منعرض إعلانات المنطقة المختارة
