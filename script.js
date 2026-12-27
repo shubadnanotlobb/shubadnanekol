@@ -1177,6 +1177,7 @@ function resetAdminForm() {
 
   if (adminCloseTime)
     adminCloseTime.value = "02:00";
+    setClosedDays([]);
 
   if (adminCover)
     adminCover.value = "";
@@ -1659,6 +1660,7 @@ async function saveRestaurantToFirebase() {
 
       const newRestaurantData = {
         region: document.getElementById("adminRegion")?.value || "",
+                closedDays: getClosedDays(),
         
         category,
 
@@ -3688,8 +3690,8 @@ function renderRestaurantsList(
     (rank[b.id] !== undefined ? rank[b.id] : 1e9);
 
   const ordered = filtered.slice().sort(byRank);
-  const openRestaurants = ordered.filter(r => !isRestaurantClosed(r.openTime, r.closeTime, r.open24));
-  const closedRestaurants = ordered.filter(r => isRestaurantClosed(r.openTime, r.closeTime, r.open24));
+   const openRestaurants = ordered.filter(r => !isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays));
+  const closedRestaurants = ordered.filter(r => isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays));
 
   const finalOrderedList = [...openRestaurants, ...closedRestaurants];
 
@@ -3703,7 +3705,7 @@ function renderRestaurantsList(
       document.createElement("div");
 
 
-    const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24);
+        const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays);
 
     card.className =
       `restaurant-card ${closed ? 'is-closed' : 'is-open'}`;
@@ -3749,7 +3751,11 @@ function renderRestaurantsList(
 
     let timeText = "";
 
-    if (r.open24 === true) {
+        const holiday = holidayText(r);
+
+    if (holiday) {
+      timeText = holiday;
+    } else if (r.open24 === true) {
       timeText = "مفتوح 24 ساعة";
     } else if (closed) {
       timeText = r.openTime
@@ -3839,8 +3845,11 @@ function fillRestaurantProfileDOM(r) {
     const openAt = format12HourTime(r.openTime || "");
     const closeAt = format12HourTime(r.closeTime || "");
 
-    let statusLabel;
-    if (r.open24 === true) {
+       let statusLabel;
+    const holiday = holidayText(r);
+    if (holiday) {
+      statusLabel = holiday;
+    } else if (r.open24 === true) {
       statusLabel = "مفتوح 24 ساعة";
     } else if (closed) {
       statusLabel = openAt ? "مغلق · يفتح " + openAt : "مغلق الآن";
@@ -4572,6 +4581,7 @@ function editRestaurant(
 
   if (adminCloseTime)
     adminCloseTime.value = restaurant.closeTime || "02:00";
+    setClosedDays(restaurant.closedDays);
 
   if (adminCover)
     adminCover.value = restaurant.cover || "";
@@ -4854,6 +4864,7 @@ function restaurantForEdit(id) {
     desc: data.desc || "",
     openTime: data.openTime || "11:00",
     closeTime: data.closeTime || "02:00",
+        closedDays: data.closedDays || [],
     cover: data.cover || "",
     logo: data.logo || "",
     gallery: data.gallery || [],
