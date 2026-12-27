@@ -45,7 +45,7 @@ function show() {
     const slide = document.createElement("div");
     slide.style.cssText = "position:relative;flex:0 0 100%;height:135px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
     slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.18) saturate(1.25)">' +
-      '<div dir="auto" style="position:absolute;bottom:8px;left:12px;right:12px;text-align:right;color:#fff;font-weight:700;font-size:15px;text-shadow:0 1px 3px #000"></div>';
+      '<div dir="auto" style="position:absolute;bottom:0;left:0;right:0;text-align:right;padding:6px 12px;background:rgba(0,0,0,.7);color:#fff;font-weight:700;font-size:15px"></div>';
     slide.firstChild.src = ad.img;
     slide.lastChild.textContent = ad.name;
     slide.onclick = (e) => {
