@@ -5788,3 +5788,53 @@ window.addEventListener("DOMContentLoaded", () => {
 window.openSideMenu = openSideMenu;
 window.closeSideMenu = closeSideMenu;
 window.openSavedPage = openSavedPage;
+
+
+let pendingGalleryFiles = [];
+
+function savedGalleryUrls() {
+  return document.getElementById("adminGallery").value
+    .split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function syncGalleryInput() {
+  const dt = new DataTransfer();
+  pendingGalleryFiles.forEach(f => dt.items.add(f));
+  document.getElementById("adminGalleryFiles").files = dt.files;
+}
+
+function renderGalleryPreview() {
+  const box = document.getElementById("galleryPreview");
+  box.innerHTML = "";
+
+  const addThumb = (src, onRemove) => {
+    const item = document.createElement("div");
+    item.className = "gal-item";
+    const img = document.createElement("img");
+    img.src = src;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "gal-x";
+    x.textContent = "✕";
+    x.onclick = onRemove;
+    item.append(img, x);
+    box.appendChild(item);
+  };
+
+  savedGalleryUrls().forEach((url, i) => {
+    addThumb(url, () => {
+      const list = savedGalleryUrls();
+      list.splice(i, 1);
+      document.getElementById("adminGallery").value = list.join(", ");
+      renderGalleryPreview();
+    });
+  });
+
+  pendingGalleryFiles.forEach((file, i) => {
+    addThumb(URL.createObjectURL(file), () => {
+      pendingGalleryFiles.splice(i, 1);
+      syncGalleryInput();
+      renderGalleryPreview();
+    });
+  });
+}
