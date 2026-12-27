@@ -68,13 +68,17 @@ function render() {
       if (!document.getElementById("sbnSoonStyle")) {
         const st = document.createElement("style");
         st.id = "sbnSoonStyle";
-        st.textContent = "@keyframes sbnSoonPulse{0%,100%{transform:scale(1);opacity:1;text-shadow:0 0 6px rgba(63,185,80,.6)}50%{transform:scale(1.12);opacity:.6;text-shadow:0 0 18px rgba(63,185,80,1)}}" +
-          ".sbn-soon-txt{animation:sbnSoonPulse 1.4s ease-in-out infinite;color:#3fb950}" +
-          "@media (prefers-reduced-motion:reduce){.sbn-soon-txt{animation:none}}";
+        st.textContent =
+          "@keyframes sbnSoonBurst{0%{transform:scale(.55);opacity:.95}100%{transform:scale(2.1);opacity:0}}" +
+          ".sbn-soon-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;isolation:isolate}" +
+          ".sbn-soon-txt{position:relative;color:#fff;font-weight:800;font-size:20px;letter-spacing:.5px;text-shadow:0 1px 6px rgba(0,0,0,.5)}" +
+          ".sbn-soon-txt::before,.sbn-soon-txt::after{content:'';position:absolute;left:50%;top:50%;width:100%;height:220%;margin-left:-50%;margin-top:-110%;border-radius:999px;background:radial-gradient(closest-side,rgba(255,255,255,.5),rgba(255,255,255,0));z-index:-1;pointer-events:none;animation:sbnSoonBurst 2.4s ease-out infinite}" +
+          ".sbn-soon-txt::after{animation-delay:1.2s}" +
+          "@media (prefers-reduced-motion:reduce){.sbn-soon-txt::before,.sbn-soon-txt::after{animation:none;opacity:0}}";
         document.head.appendChild(st);
       }
-      card.insertAdjacentHTML("beforeend", '<span aria-hidden="true" style="position:absolute;inset:0;background:rgba(0,0,0,.5);border-radius:inherit"></span>' +
-        '<span class="sbn-soon-txt" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;letter-spacing:.5px">Coming soon</span>');
+      card.insertAdjacentHTML("beforeend", '<span aria-hidden="true" style="position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:inherit"></span>' +
+        '<span class="sbn-soon-wrap"><span class="sbn-soon-txt">Coming soon</span></span>');
       card.setAttribute("aria-disabled", "true");
     }
     card.onclick = () => { if (!r.soon) window.openCategories(); };
