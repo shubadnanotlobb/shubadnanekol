@@ -1,6 +1,6 @@
 // ترتيب صفحة الأدمن: اختيار المنطقة، تبويبات، والمطاعم حسب القسم
 import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
 const page = $("pageAdmin");
@@ -152,6 +152,110 @@ function renderList() {
 }
 find.oninput = renderList;
 
+// ---------- أقسام كل منطقة ----------
+const catsDoc = doc(getFirestore(getApp()), "settings", "regionCats");
+let hidden = {}; // { المنطقة: [الأقسام المشالة] }
+let genRegion = ""; // المنطقة المفتوحة بخانة "عام"
+let genMenu = false;
+let genCat = ""; // القسم المفتوح لنشوف مطاعمو
+
+const catsPanel = el("section");
+catsPanel.className = "panel";
+catPanel.before(catsPanel);
+
+const allCats = () => (window.getLoadedCategories && window.getLoadedCategories()) || [];
+const allRegions = () => [{ id: "dahye", name: "الضاحية" }, ...regions];
+
+async function setHidden(regionId, list, done) {
+  try {
+    await setDoc(catsDoc, { hidden: { ...hidden, [regionId]: list } });
+    window.showToast(done, "success");
+  } catch (e) {
+    window.showToast("ما انحفظ: " + e.message, "error");
+  }
+}
+
+function renderCats() {
+  const current = allRegions().find((g) => g.id === genRegion);
+  catsPanel.innerHTML = "";
+
+  const head = el("button", "display:flex;justify-content:space-between;align-items:center;width:100%;padding:15px 14px;border:1px solid #19a99d;border-radius:12px;background:var(--surface-2);color:var(--text);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer");
+  head.type = "button";
+  head.setAttribute("aria-expanded", String(genMenu));
+  head.append(el("span", "", current ? current.name : "أقسام كل منطقة: اختر المنطقة"), el("span", "color:#22c0b3", genMenu ? "▲" : "▼"));
+  head.onclick = () => {
+    genMenu = !genMenu;
+    renderCats();
+  };
+  catsPanel.append(head);
+
+  if (genMenu) {
+    const list = el("div", "margin-top:6px;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;max-height:300px;overflow-y:auto");
+    allRegions().forEach((g, i) => {
+      const item = el("button", "display:block;width:100%;min-height:52px;padding:12px 14px;border:0;background:#000;color:#fff;font-family:inherit;font-size:15px;font-weight:600;text-align:right;cursor:pointer", g.name);
+      item.type = "button";
+      if (i) item.style.borderTop = "1px solid #262c2b";
+      item.onclick = () => {
+        genRegion = g.id;
+        genMenu = false;
+        genCat = "";
+        renderCats();
+      };
+      list.append(item);
+    });
+    catsPanel.append(list);
+    return;
+  }
+  if (!current) return;
+
+  const off = hidden[current.id] || [];
+  const rests = ((window.getLoadedRestaurants && window.getLoadedRestaurants()) || []).filter((r) => (r.region || "dahye") === current.id);
+
+  allCats().forEach((c) => {
+    const name = c.nameAr || c.nameEn || c.id;
+    const removed = off.includes(c.id);
+    const items = rests.filter((r) => r.category === c.id);
+    const line = el("div", "display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)");
+    const title = el("button", "flex:1;padding:6px 0;border:0;background:none;color:var(--text);font-family:inherit;font-size:15px;font-weight:700;text-align:right;cursor:pointer;opacity:" + (removed ? ".4" : "1"),
+      name + " (" + items.length + ")" + (removed ? " - مشال" : ""));
+    title.type = "button";
+    title.onclick = () => {
+      genCat = genCat === c.id ? "" : c.id;
+      renderCats();
+    };
+    const action = removed
+      ? button("رجّع", "btn-sm btn-ghost", () => setHidden(current.id, off.filter((x) => x !== c.id), "رجع القسم"))
+      : button("امحي", "btn-sm btn-danger", async () => {
+          if (await window.showConfirm("امحي قسم " + name + " من " + current.name + " بس؟")) {
+            await setHidden(current.id, [...off, c.id], "انمحى من " + current.name);
+          }
+        });
+    line.append(title, action);
+    catsPanel.append(line);
+    if (genCat === c.id) {
+      items.forEach((r) => catsPanel.append(el("div", "padding:8px 18px;opacity:.75;font-size:14px;border-bottom:1px solid var(--line)", r.name)));
+      if (!items.length) catsPanel.append(el("div", "padding:8px 18px;opacity:.5;font-size:14px", "ما في مطاعم بعد"));
+    }
+  });
+}
+
+// بالموقع: منخبّي الأقسام المشالة من منطقة الزبون
+const catGrid = $("categoriesGridContainer");
+function filterSiteCats() {
+  if (!catGrid) return;
+  const off = hidden[localStorage.getItem("currentRegion") || "dahye"] || [];
+  const names = new Set();
+  allCats().filter((c) => off.includes(c.id)).forEach((c) => [c.nameAr, c.nameEn].forEach((n) => n && names.add(n.trim())));
+  catGrid.querySelectorAll(".category-card").forEach((card) => {
+    const hide = [...card.querySelectorAll(".cat-body *")].some((n) => names.has(n.textContent.trim()));
+    card.style.display = hide ? "none" : "";
+  });
+}
+if (catGrid) {
+  new MutationObserver(filterSiteCats).observe(catGrid, { childList: true });
+  new MutationObserver(filterSiteCats).observe($("pageCategories"), { attributes: true, attributeFilter: ["class"] });
+}
+
 // ---------- شو بيبين ----------
 const show = (node, on) => {
   if (node) node.style.display = on ? "" : "none";
@@ -176,6 +280,7 @@ function apply() {
   show(backButton, tab === "list" && formOpen);
   show(ads, tab === "ads");
   show(areas, tab === "areas");
+  show(catsPanel, tab === "general");
   show(catPanel, tab === "general");
   show(regionsPanel, tab === "general");
   filterRegionButtons(ads);
@@ -203,8 +308,8 @@ function renderHead() {
 
   tabBar.innerHTML = "";
   [["list", "المطاعم"], ["ads", "الإعلانات"], ["areas", "الضيع"], ["general", "عام"]].forEach(([id, name]) => {
-    const b = el("button", "flex:1;padding:12px 4px;border:0;border-bottom:3px solid " + (id === tab ? "#19a99d" : "transparent") +
-      ";background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer;opacity:" + (id === tab ? "1" : ".6"), name);
+    const b = el("button", "flex:1;padding:12px 2px;font-size:14px;border:0;border-bottom:3px solid " + (id === tab ? "#19a99d" : "transparent") +
+      ";background:none;color:var(--text);font-family:inherit;font-weight:700;cursor:pointer;opacity:" + (id === tab ? "1" : ".6"), name);
     b.type = "button";
     b.onclick = () => {
       tab = id;
@@ -218,12 +323,14 @@ function renderHead() {
 function refresh() {
   renderHead();
   renderList();
+  renderCats();
   apply();
 }
 
 // أي تغيير باللوائح الأصلية منحدّث
 const watch = new MutationObserver(() => {
   renderList();
+  renderCats();
   apply();
 });
 watch.observe(oldList, { childList: true });
@@ -239,6 +346,12 @@ onSnapshot(collection(getFirestore(getApp()), "regions"), (snap) => {
   regions = snap.docs.map((d) => ({ id: d.id, name: d.data().name }));
   if (region !== "dahye" && !regions.some((g) => g.id === region)) region = "dahye";
   refresh();
+});
+
+onSnapshot(catsDoc, (snap) => {
+  hidden = (snap.exists() && snap.data().hidden) || {};
+  renderCats();
+  filterSiteCats();
 });
 
 refresh();
