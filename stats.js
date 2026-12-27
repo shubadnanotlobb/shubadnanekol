@@ -153,6 +153,76 @@ async function restaurantsList() {
 
 let statsLoading = false;
 
+/* ============================================================
+   ADMIN STATS LOOK: header + cards with icons (site-wide page)
+   ============================================================ */
+const SUMMARY_CARDS = [
+  { key: "unique", label: "زوار فريدون", sub: "أشخاص فتحوا الموقع", icon: "ti-users", bg: "#1b2b44", fg: "#4d9cf5" },
+  { key: "visits", label: "إجمالي الزيارات", sub: "زيارات الموقع", icon: "ti-world", bg: "#262a4a", fg: "#8b8cf6" },
+  { key: "wa", label: "نقرات واتساب", sub: "تواصل عبر واتساب", icon: "ti-brand-whatsapp", bg: "#143222", fg: "#3fb950" },
+  { key: "views", label: "تصفّح المطاعم", sub: "زيارة صفحات المطاعم", icon: "ti-building-store", bg: "#3a2716", fg: "#f08a3c" },
+  { key: "loc", label: "نقرات الموقع (الخريطة)", sub: "عرض الاتجاهات واللوكيشن", icon: "ti-map-pin", bg: "#15303a", fg: "#22c0b3" },
+  { key: "menu", label: "مشاهدات المنيو", sub: "فتح قائمة الطعام", icon: "ti-book", bg: "#3a1d1d", fg: "#f0655b" }
+];
+
+function summaryCardsHtml(values) {
+  return SUMMARY_CARDS.map((c) =>
+    '<div class="sbn-card" style="background:var(--surface-2);border:1px solid var(--line-strong);border-radius:14px;padding:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<span style="width:34px;height:34px;border-radius:10px;background:' + c.bg + ';color:' + c.fg + ';display:flex;align-items:center;justify-content:center">' +
+          '<i class="ti ' + c.icon + '" aria-hidden="true" style="font-size:18px"></i></span>' +
+      "</div>" +
+      '<div style="font-size:13px;opacity:.75">' + esc(c.label) + "</div>" +
+      '<div style="font-size:24px;font-weight:500;margin:2px 0">' + Number(values[c.key] || 0).toLocaleString("en-US") + "</div>" +
+      '<div style="font-size:12px;opacity:.55">' + esc(c.sub) + "</div>" +
+    "</div>"
+  ).join("");
+}
+
+function beirutMonthNumber() {
+  try {
+    return Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Beirut", month: "numeric" }).format(new Date()));
+  } catch (e) {
+    return new Date().getMonth() + 1;
+  }
+}
+
+function renderStatsHeader() {
+  const page = $("pageStats");
+  if (!page || page.querySelector(".sbn-head")) return;
+  const old = page.querySelector(".section-head");
+  if (old) old.style.display = "none";
+  if (!document.getElementById("sbnLiveStyle")) {
+    const style = document.createElement("style");
+    style.id = "sbnLiveStyle";
+    style.textContent = "@keyframes sbnPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(63,185,80,.7)}50%{opacity:.35;box-shadow:0 0 0 6px rgba(63,185,80,0)}}" +
+      ".sbn-dot{animation:sbnPulse 1.6s ease-out infinite}@media (prefers-reduced-motion:reduce){.sbn-dot{animation:none}}";
+    document.head.appendChild(style);
+  }
+  const head = document.createElement("div");
+  head.className = "sbn-head";
+  head.style.cssText = "margin-bottom:14px";
+  head.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">' +
+      '<h1 class="section-title" style="margin:0">الإحصائيات</h1>' +
+      '<div style="display:flex;gap:6px">' +
+        '<span style="border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;font-size:13px;white-space:nowrap">إحصائيات شهر ' + beirutMonthNumber() + "</span>" +
+        '<button type="button" class="btn btn-ghost btn-sm" aria-label="تحديث" onclick="window.loadStatsPage()"><i class="ti ti-refresh" aria-hidden="true"></i></button>' +
+      "</div>" +
+    "</div>" +
+    '<div style="display:flex;align-items:center;gap:8px;font-size:13px;opacity:.8">' +
+      '<span class="sbn-dot" style="width:9px;height:9px;border-radius:50%;background:#3fb950;display:inline-block"></span>' +
+      '<span style="color:#3fb950;font-weight:500">Live</span><span>· تحديث</span>' +
+    "</div>";
+  page.prepend(head);
+  const summary = $("statsSummary");
+  if (summary) {
+    summary.style.display = "grid";
+    summary.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
+    summary.style.gap = "10px";
+  }
+}
+
 async function loadStatsPage() {
   const summary = $("statsSummary");
   const list = $("statsList");
@@ -179,13 +249,15 @@ async function loadStatsPage() {
       return row;
     }).sort((a, b) => b.views - a.views);
 
-    summary.innerHTML =
-      statCard(site.visits || 0, "زيارات الموقع") +
-      statCard(site.uniqueVisitors || 0, "أشخاص فتحوا الموقع") +
-      statCard(sumBy(rows, "views"), "فتحوا مطاعم") +
-      statCard(sumBy(rows, "whatsappClicks"), "ضغطوا واتساب") +
-      statCard(sumBy(rows, "menuClicks"), "فتحوا المنيو") +
-      statCard(sumBy(rows, "locationClicks"), "فتحوا الموقع");
+    renderStatsHeader();
+    summary.innerHTML = summaryCardsHtml({
+      unique: site.uniqueVisitors || 0,
+      visits: site.visits || 0,
+      wa: sumBy(rows, "whatsappClicks"),
+      views: sumBy(rows, "views"),
+      loc: sumBy(rows, "locationClicks"),
+      menu: sumBy(rows, "menuClicks")
+    });
 
     const regSnap = await getDocs(collection(db, "regions"));
         const seen = {};
