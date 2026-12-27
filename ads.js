@@ -1,16 +1,16 @@
 // شريط إعلانات المطاعم (فوق صفحة الأقسام، ولكل منطقة إعلاناتها)
 import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getFirestore, doc, collection, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
 const db = getFirestore(getApp());
 const adsDoc = doc(db, "settings", "ads");
-const storage = getStorage(getApp());
 const $ = (id) => document.getElementById(id);
 const restaurants = () => (window.getLoadedRestaurants ? window.getLoadedRestaurants() : []) || [];
 let ads = [];
 let regions = [];
-let editId = "";
+let tab = "dahye";
+let catNames = {};
+const catName = (id) => catNames[id] || id || "";
 let lastTouch = 0;
 
 const allRegions = () => [{ id: "dahye", name: "الضاحية" }, ...regions];
@@ -39,14 +39,22 @@ function paintDots() {
 
 function show() {
   const here = localStorage.getItem("currentRegion") || "dahye";
-  const list = ads.filter((a) => (a.regions || ["dahye"]).includes(here));
+  const all = restaurants();
+  const list = ads
+    .filter((a) => (a.regions || ["dahye"]).includes(here))
+    .map((a) => {
+      const r = all.find((x) => x.id === a.restId);
+      if (!r) return all.length ? null : a;
+      return { restId: r.id, name: r.name, img: r.cover || r.logo || "" };
+    })
+    .filter(Boolean);
   box.style.display = list.length ? "block" : "none";
   track.innerHTML = "";
   dots.innerHTML = "";
   list.forEach((ad) => {
     const slide = document.createElement("div");
     slide.style.cssText = "position:relative;flex:0 0 100%;height:120px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
-    slide.innerHTML = '<img alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
+    slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
       '<div dir="auto" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:22px"></div>';
     slide.firstChild.src = ad.img;
     slide.lastChild.textContent = ad.name;
@@ -55,7 +63,7 @@ function show() {
       if (r) window.openRestaurantProfile(r, e);
     };
     track.appendChild(slide);
-    if (list.length > 1) {
+    if (list.length > 1 && list.length <= 10) {
       const dot = document.createElement("span");
       dot.style.cssText = "height:6px;border-radius:3px;background:currentColor;transition:width .3s";
       dots.appendChild(dot);
@@ -73,7 +81,8 @@ track.addEventListener("scroll", paintDots, { passive: true });
 setInterval(() => {
   const count = track.children.length;
   if (count < 2 || !track.clientWidth || Date.now() - lastTouch < 5000) return;
-  track.scrollTo({ left: ((current() + 1) % count) * track.clientWidth, behavior: "smooth" });
+  const next = (current() + 1) % count;
+  track.scrollTo({ left: next * track.clientWidth, behavior: next ? "smooth" : "auto" });
 }, 4000);
 
 // كل ما نفتح صفحة الأقسام منعرض إعلانات المنطقة المختارة
@@ -89,105 +98,111 @@ const panel = document.createElement("section");
 panel.className = "panel";
 panel.innerHTML = `
   <h3 class="panel-title">الإعلانات</h3>
-  <select class="field-control" id="adRest"></select>
-  <div class="upload-help-text">وين بدو يبين الإعلان؟</div>
-  <div id="adRegions" style="display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 14px"></div>
-  <div class="upload-help-text">صورة الإعلان (اختياري، وإلا منستعمل غلاف المطعم)</div>
-  <input type="file" id="adFile" accept="image/*">
-  <button class="btn btn-primary btn-block" type="button" id="adAdd" style="margin:12px 0">حفظ الإعلان</button>
-  <div id="adList" class="admin-list"></div>`;
+  <div id="adTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+  <input class="field-control" id="adSearch" placeholder="ابحث عن مطعم أو قسم...">
+  <div id="adCount" class="upload-help-text" style="margin:8px 0"></div>
+  <div id="adList" style="max-height:380px;overflow-y:auto"></div>`;
 document.querySelector("#pageAdmin .admin-col").appendChild(panel);
 
-const checked = () => [...$("adRegions").querySelectorAll("input:checked")].map((c) => c.value);
+const isOn = (id) => ads.some((a) => a.restId === id && (a.regions || ["dahye"]).includes(tab));
+let order = [];
+let orderKey = "";
 
-function renderChecks(selected = checked()) {
-  $("adRegions").innerHTML = "";
+function renderTabs() {
+  $("adTabs").innerHTML = "";
   allRegions().forEach((g) => {
-    const label = document.createElement("label");
-    label.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = g.id;
-    input.checked = selected.includes(g.id);
-    label.append(input, g.name);
-    $("adRegions").appendChild(label);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-sm " + (g.id === tab ? "btn-primary" : "btn-ghost");
+    b.textContent = g.name;
+    b.onclick = () => { tab = g.id; orderKey = ""; renderTabs(); renderList(); };
+    $("adTabs").appendChild(b);
   });
 }
-
-function fillSelect() {
-  const chosen = $("adRest").value;
-  $("adRest").innerHTML = "";
-  $("adRest").add(new Option("اختر مطعم", ""));
-  restaurants().slice()
-    .sort((a, b) => String(a.name).localeCompare(String(b.name)))
-    .forEach((r) => $("adRest").add(new Option(r.name, r.id)));
-  $("adRest").value = chosen;
-}
-$("adRest").onpointerdown = $("adRest").onfocus = () => {
-  if ($("adRest").options.length !== restaurants().length + 1) fillSelect();
-};
 
 function renderList() {
-  $("adList").innerHTML = "";
-  ads.forEach((ad) => {
-    const row = document.createElement("div");
-    row.className = "admin-row";
-    row.innerHTML = '<div class="admin-row-main"></div>' +
-      '<button type="button" class="btn btn-sm btn-ghost">تعديل</button>' +
-      '<button type="button" class="btn btn-sm btn-danger">حذف</button>';
-    const places = allRegions().filter((g) => (ad.regions || ["dahye"]).includes(g.id)).map((g) => g.name);
-    row.firstChild.textContent = ad.name + " (" + places.join("، ") + ")";
-    const [edit, del] = row.querySelectorAll("button");
-    edit.onclick = () => {
-      editId = ad.restId;
-      fillSelect();
-      $("adRest").value = ad.restId;
-      renderChecks(ad.regions || ["dahye"]);
-    };
-    del.onclick = async () => {
-      if (await window.showConfirm("حذف إعلان " + ad.name + "؟")) {
-        await setDoc(adsDoc, { items: ads.filter((a) => a.restId !== ad.restId) });
-      }
-    };
-    $("adList").appendChild(row);
+  const all = restaurants();
+  const key = tab + "|" + all.length + "|" + ads.length + (orderKey ? "" : "|new");
+  // الترتيب (المعلّمين أولاً) بيتغيّر بس لما تبدّل المنطقة، حتى ما تنط الأسامي وإنت عم تعلّم
+  if (!orderKey || orderKey.split("|")[1] !== String(all.length)) {
+    order = all.slice().sort((a, b) =>
+      isOn(b.id) - isOn(a.id) ||
+      catName(a.category).localeCompare(catName(b.category)) ||
+      String(a.name).localeCompare(String(b.name))).map((r) => r.id);
+    orderKey = key;
+  }
+  const word = $("adSearch").value.trim().toLowerCase();
+  const list = $("adList");
+  const top = list.scrollTop;
+  list.innerHTML = "";
+  order.forEach((id) => {
+    const r = all.find((x) => x.id === id);
+    if (!r || !(r.name + " " + catName(r.category)).toLowerCase().includes(word)) return;
+    const label = document.createElement("label");
+    label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;border-bottom:1px solid rgba(128,128,128,.2)";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.style.cssText = "width:20px;height:20px;flex:none";
+    input.checked = isOn(r.id);
+    input.onchange = () => toggle(r, input.checked);
+    const name = document.createElement("span");
+    name.style.flex = "1";
+    name.textContent = r.name;
+    const cat = document.createElement("small");
+    cat.style.opacity = ".6";
+    cat.textContent = catName(r.category);
+    label.append(input, name, cat);
+    list.appendChild(label);
   });
+  list.scrollTop = top;
+  $("adCount").textContent = "عدد الإعلانات بهالمنطقة: " + all.filter((r) => isOn(r.id)).length;
 }
 
-$("adAdd").onclick = async () => {
-  const r = restaurants().find((x) => x.id === $("adRest").value);
-  const where = checked();
-  if (!r) return window.showToast("اختر مطعم أولاً", "error");
-  if (!where.length) return window.showToast("اختر منطقة وحدة على الأقل", "error");
-  const file = $("adFile").files[0];
-  $("adAdd").disabled = true;
+async function toggle(r, on) {
+  const before = ads;
+  const old = ads.find((a) => a.restId === r.id);
+  const where = new Set(old ? old.regions || ["dahye"] : []);
+  if (on) where.add(tab); else where.delete(tab);
+  const item = { restId: r.id, name: r.name, img: r.cover || r.logo || "", regions: [...where] };
+  ads = ads.filter((a) => a.restId !== r.id);
+  if (where.size) ads.push(item);
+  renderList();
   try {
-    const old = ads.find((a) => a.restId === r.id);
-    let img = (old && old.img) || r.cover || r.logo || "";
-    if (file) {
-      const fileRef = ref(storage, "restaurant-images/ads/cover/" + Date.now());
-      await uploadBytes(fileRef, file, { contentType: file.type });
-      img = await getDownloadURL(fileRef);
-    }
-    const item = { restId: r.id, name: r.name, img, regions: where };
-    const items = old ? ads.map((a) => (a.restId === r.id ? item : a)) : [...ads, item];
-    await setDoc(adsDoc, { items: items.filter((a) => a.restId === r.id || a.restId !== editId) });
-    editId = "";
-    $("adFile").value = $("adRest").value = "";
-    renderChecks([]);
-    window.showToast("تم حفظ الإعلان", "success");
+    await setDoc(adsDoc, { items: ads });
   } catch (e) {
+    ads = before;
+    renderList();
     window.showToast("ما انحفظ: " + e.message, "error");
   }
-  $("adAdd").disabled = false;
-};
+}
 
-fillSelect();
-renderChecks([]);
+$("adSearch").oninput = renderList;
+
+// إذا المطاعم تأخرت لتحمّل أو فتحنا صفحة الأدمن، منجدّد اللائحة
+let seenCount = -1;
+function refreshAdmin() {
+  if (restaurants().length === seenCount) return;
+  seenCount = restaurants().length;
+  renderList();
+}
+setInterval(refreshAdmin, 1000);
+new MutationObserver(() => {
+  if ($("pageAdmin").classList.contains("active")) { orderKey = ""; renderList(); }
+}).observe($("pageAdmin"), { attributes: true, attributeFilter: ["class"] });
+
+renderTabs();
+renderList();
+
+onSnapshot(collection(db, "categories"), (snap) => {
+  catNames = {};
+  snap.docs.forEach((d) => { catNames[d.id] = d.data().nameAr || d.data().nameEn; });
+  orderKey = "";
+  renderList();
+});
 
 onSnapshot(collection(db, "regions"), (snap) => {
   regions = snap.docs.map((d) => ({ id: d.id, name: d.data().name }));
-  renderChecks();
-  renderList();
+  renderTabs();
 });
 
 onSnapshot(adsDoc, (snap) => {
