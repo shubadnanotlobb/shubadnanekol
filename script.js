@@ -3246,25 +3246,99 @@ function beirutMinutesNow() {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
 }
+// ------------------------------------------------------------
+// أيام العطلة الأسبوعية (0 = الأحد ... 6 = السبت)
+// ------------------------------------------------------------
+const WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
-function isRestaurantClosed(openTime, closeTime, open24) {
-  if (open24 === true) return false; // 24-hour restaurant: never closed
-  if (!openTime || !closeTime) return false;
-
-  const currentMinutes = beirutMinutesNow();
-
-  const [openHour, openMin] = openTime.split(':').map(Number);
-  const [closeHour, closeMin] = closeTime.split(':').map(Number);
-
-  const openMinutes = openHour * 60 + openMin;
-  const closeMinutes = closeHour * 60 + closeMin;
-
-  if (openMinutes < closeMinutes) {
-    return currentMinutes < openMinutes || currentMinutes >= closeMinutes;
-  } else {
-    return currentMinutes < openMinutes && currentMinutes >= closeMinutes;
+function beirutWeekday() {
+  try {
+    const name = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Beirut", weekday: "short" }).format(new Date());
+    const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
+    if (day >= 0) return day;
+  } catch (e) {
+    /* very old browser: fall back to the device clock */
   }
+  return new Date().getDay();
 }
+
+function toMinutes(timeStr) {
+  const [h, m] = String(timeStr || "").split(":").map(Number);
+  return h * 60 + m;
+}
+
+function isRestaurantClosed(openTime, closeTime, open24, closedDays) {
+  const off = Array.isArray(closedDays) ? closedDays : [];
+  const today = beirutWeekday();
+  if (open24 === true) return off.includes(today); // 24-hour restaurant
+  if (!openTime || !closeTime) return off.includes(today);
+
+  const now = beirutMinutesNow();
+  const open = toMinutes(openTime);
+  const close = toMinutes(closeTime);
+  const overnight = open >= close;
+
+  // دوام مبارح اللي بيكمّل بعد نص الليل بينحسب على مبارح
+  if (overnight && now < close) return off.includes((today + 6) % 7);
+  if (off.includes(today)) return true;
+  return overnight ? now < open : now < open || now >= close;
+}
+
+// الجملة اللي بتطلع بس يكون في عطلة (وإلا "")
+function holidayText(r) {
+  const off = Array.isArray(r.closedDays) ? r.closedDays : [];
+  if (!off.length || !isRestaurantClosed(r.openTime, r.closeTime, r.open24, off)) return "";
+
+  const today = beirutWeekday();
+  const now = beirutMinutesNow();
+  const timed = r.open24 !== true && !!r.openTime && !!r.closeTime;
+  const open = timed ? toMinutes(r.openTime) : 0;
+  const close = timed ? toMinutes(r.closeTime) : 0;
+
+  let label = "";
+  if (off.includes(today)) {
+    label = "اليوم عطلة";
+  } else if (off.includes((today + 1) % 7) && (r.open24 === true || (timed && open < close && now >= close))) {
+    label = "غداً عطلة";
+  } else {
+    return "";
+  }
+
+  for (let k = 0; k <= 7; k++) {
+    const day = (today + k) % 7;
+    if (off.includes(day) || (k === 0 && now >= open)) continue;
+    const when = k === 0 ? "اليوم" : k === 1 ? "بكرا" : WEEK_DAYS[day];
+    return label + " · يفتح " + when + (timed ? " " + format12HourTime(r.openTime) : "");
+  }
+  return label;
+}
+
+// مربعات الأيام بفورم المطعم
+function closedDayBoxes() {
+  return [...document.querySelectorAll("#adminClosedDays input")];
+}
+
+function getClosedDays() {
+  return closedDayBoxes().filter((c) => c.checked).map((c) => Number(c.value));
+}
+
+function setClosedDays(days) {
+  closedDayBoxes().forEach((c) => { c.checked = Array.isArray(days) && days.includes(Number(c.value)); });
+}
+
+(function buildClosedDaysField() {
+  const row = document.getElementById("adminOpen24")?.closest(".check-row");
+  if (!row) return;
+  const field = document.createElement("div");
+  field.className = "field admin-form-group";
+  field.innerHTML = '<span class="field-label">يوم العطلة الأسبوعية</span>' +
+    '<div id="adminClosedDays" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px">' +
+    [1, 2, 3, 4, 5, 6, 0].map((d) =>
+      '<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line-strong);border-radius:10px;cursor:pointer">' +
+      '<input type="checkbox" value="' + d + '" style="width:18px;height:18px">' + WEEK_DAYS[d] + '</label>').join("") +
+    '</div>';
+  row.after(field);
+})();
 
 function format12HourTime(timeStr) {
   if (!timeStr) return "";
