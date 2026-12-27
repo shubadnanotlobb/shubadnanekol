@@ -219,7 +219,9 @@ async function loadStatsPage() {
         (sel === "all"
           ? statCard(site.visits || 0, "زيارات الموقع") +
             statCard(site.uniqueVisitors || 0, "أشخاص فتحوا الموقع")
-          : statCard(items.length, "عدد المطاعم")) +
+                    : statCard((seen[sel || "dahye"] || {}).uniqueVisitors || 0, "أشخاص فاتوا على المنطقة") +
+            statCard((seen[sel || "dahye"] || {}).visits || 0, "مرات الدخول") +
+            statCard(items.length, "عدد المطاعم")) +
         statCard(sumBy(items, "views"), "فتحوا مطاعم") +
         statCard(sumBy(items, "whatsappClicks"), "ضغطوا واتساب") +
         statCard(sumBy(items, "menuClicks"), "فتحوا المنيو") +
