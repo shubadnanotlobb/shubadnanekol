@@ -188,6 +188,8 @@ async function loadStatsPage() {
       statCard(sumBy(rows, "locationClicks"), "فتحوا الموقع");
 
     const regSnap = await getDocs(collection(db, "regions"));
+        const seen = {};
+    (await getDocs(collection(db, "stats_regions"))).forEach((d) => { seen[d.id] = d.data(); });
     const regions = [{ id: "all", name: "كل المناطق" }, { id: "", name: "الضاحية" }].concat(
       regSnap.docs.map((d) => ({ id: d.id, name: d.data().name })));
     const regionOf = {};
