@@ -4617,7 +4617,8 @@ function editRestaurant(
   }
 
 
-   pendingGalleryFiles = [];
+    document.getElementById("adminGallery").value = (restaurant.gallery || []).join(", ");
+  pendingGalleryFiles = [];
   renderGalleryPreview();
 
 }
