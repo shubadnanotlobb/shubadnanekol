@@ -35,7 +35,7 @@ function show() {
     .map((a) => {
       const r = all.find((x) => x.id === a.restId);
       if (!r) return all.length ? null : a;
-      return { restId: r.id, name: r.name, img: r.cover || r.logo || "" };
+      return { restId: r.id, name: r.name, nameAr: a.nameAr || "", img: r.cover || r.logo || "" };
     })
     .filter(Boolean);
   box.style.display = list.length ? "block" : "none";
@@ -43,11 +43,17 @@ function show() {
   // منكرّر أول إعلان بالآخر حتى يضل السكرول ماشي بنفس الاتجاه
   (list.length > 1 ? [...list, list[0]] : list).forEach((ad) => {
     const slide = document.createElement("div");
-    slide.style.cssText = "position:relative;flex:0 0 100%;height:135px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
-    slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.18) saturate(1.25)">' +
-      '<div dir="auto" style="position:absolute;bottom:0;left:0;right:0;text-align:right;padding:6px 12px;background:rgba(0,0,0,.7);color:#fff;font-weight:700;font-size:15px"></div>';
+    slide.style.cssText = "position:relative;flex:0 0 100%;height:170px;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;background:#0a1020";
+    slide.innerHTML = '<img alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
+      '<div style="position:absolute;inset:0;background:linear-gradient(to right,rgba(0,0,0,.8),rgba(0,0,0,.45) 45%,transparent 75%)"></div>' +
+      '<div dir="rtl" style="position:absolute;top:0;bottom:0;left:14px;width:68%;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:5px;line-height:1.25">' +
+      '<div data-ar style="color:#e9c987;font-weight:800;font-size:24px"></div>' +
+      '<div data-en dir="auto" style="color:#e9c987;font-weight:700;font-size:17px"></div>' +
+      '<span style="background:#dcb978;color:#1c1408;font-weight:700;font-size:11px;padding:2px 12px;border-radius:20px">الأكثر مبيعاً ★</span>' +
+      '<span style="margin-top:5px;border:1px solid #dcb978;color:#fff;font-weight:700;font-size:13px;padding:5px 18px;border-radius:20px;background:rgba(0,0,0,.35)">اطلب الآن ←</span></div>';
     slide.firstChild.src = ad.img;
-    slide.lastChild.textContent = ad.name;
+    slide.querySelector("[data-ar]").textContent = ad.nameAr;
+    slide.querySelector("[data-en]").textContent = ad.name;
     slide.onclick = (e) => {
       const r = restaurants().find((x) => x.id === ad.restId);
       if (r) window.openRestaurantProfile(r, e);
@@ -126,6 +132,7 @@ document.body.appendChild(sheet);
 const inRegion = (ad, region) => (ad.regions || ["dahye"]).includes(region);
 let picked = new Set();
 let order = [];
+let arNames = {};
 
 function renderTabs() {
   $("adTabs").innerHTML = "";
@@ -143,6 +150,7 @@ function openSheet(region) {
   if (!restaurants().length) return window.showToast("المطاعم بعدها عم تحمّل، جرّب بعد شوي", "error");
   tab = region.id;
   picked = new Set(ads.filter((a) => inRegion(a, tab)).map((a) => a.restId));
+  arNames = Object.fromEntries(ads.map((a) => [a.restId, a.nameAr || ""]));
   // المعلّمين أولاً
   order = restaurants().slice().sort((a, b) =>
     picked.has(b.id) - picked.has(a.id) ||
@@ -176,7 +184,15 @@ function renderList() {
     input.type = "checkbox";
     input.style.cssText = "width:22px;height:22px;flex:none";
     input.checked = picked.has(r.id);
+    const ar = document.createElement("input");
+    ar.className = "field-control";
+    ar.placeholder = "اسم المطعم بالعربي";
+    ar.style.cssText = "margin:6px 0 10px";
+    ar.value = arNames[r.id] || "";
+    ar.hidden = !input.checked;
+    ar.oninput = () => { arNames[r.id] = ar.value; };
     input.onchange = () => {
+      ar.hidden = !input.checked;
       if (input.checked) picked.add(r.id); else picked.delete(r.id);
       renderCount();
     };
@@ -187,7 +203,7 @@ function renderList() {
     cat.style.opacity = ".6";
     cat.textContent = catName(r.category);
     label.append(input, name, cat);
-    $("adList").appendChild(label);
+    $("adList").append(label, ar);
   });
   renderCount();
 }
@@ -201,7 +217,7 @@ $("adOk").onclick = async () => {
     const old = byId.get(r.id);
     const where = new Set(old ? old.regions || ["dahye"] : []);
     if (picked.has(r.id)) where.add(tab); else where.delete(tab);
-    if (where.size) byId.set(r.id, { restId: r.id, name: r.name, img: r.cover || r.logo || "", regions: [...where] });
+    if (where.size) byId.set(r.id, { restId: r.id, name: r.name, nameAr: (arNames[r.id] || "").trim(), img: r.cover || r.logo || "", regions: [...where] });
     else byId.delete(r.id);
   });
   $("adOk").disabled = true;
