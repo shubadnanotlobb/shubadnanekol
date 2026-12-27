@@ -157,12 +157,12 @@ let statsLoading = false;
    ADMIN STATS LOOK: header + cards with icons (site-wide page)
    ============================================================ */
 const SUMMARY_CARDS = [
-  { key: "unique", label: "زوار فريدون", sub: "أشخاص فتحوا الموقع", icon: "ti-users", bg: "#1b2b44", fg: "#4d9cf5" },
-  { key: "visits", label: "إجمالي الزيارات", sub: "زيارات الموقع", icon: "ti-world", bg: "#262a4a", fg: "#8b8cf6" },
-  { key: "wa", label: "نقرات واتساب", sub: "تواصل عبر واتساب", icon: "ti-brand-whatsapp", bg: "#143222", fg: "#3fb950" },
-  { key: "views", label: "تصفّح المطاعم", sub: "زيارة صفحات المطاعم", icon: "ti-building-store", bg: "#3a2716", fg: "#f08a3c" },
-  { key: "loc", label: "نقرات الموقع (الخريطة)", sub: "عرض الاتجاهات واللوكيشن", icon: "ti-map-pin", bg: "#15303a", fg: "#22c0b3" },
-  { key: "menu", label: "مشاهدات المنيو", sub: "فتح قائمة الطعام", icon: "ti-book", bg: "#3a1d1d", fg: "#f0655b" }
+  { key: "unique", label: "زوار فريدون", sub: "أشخاص فتحوا الموقع", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='9' cy='8' r='4'/><path d='M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1'/><path d='M16 4a4 4 0 0 1 0 8'/><path d='M22 21v-1a6 6 0 0 0-4-5.6'/></svg>", bg: "#1b2b44", fg: "#4d9cf5" },
+  { key: "visits", label: "إجمالي الزيارات", sub: "زيارات الموقع", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18'/><path d='M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'/></svg>", bg: "#262a4a", fg: "#8b8cf6" },
+  { key: "wa", label: "نقرات واتساب", sub: "تواصل عبر واتساب", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z'/></svg>", bg: "#143222", fg: "#3fb950" },
+  { key: "views", label: "تصفّح المطاعم", sub: "زيارة صفحات المطاعم", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 9l1.5-5h15L21 9'/><path d='M4 9v11h16V9'/><path d='M3 9a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0'/></svg>", bg: "#3a2716", fg: "#f08a3c" },
+  { key: "loc", label: "نقرات الموقع (الخريطة)", sub: "عرض الاتجاهات واللوكيشن", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'/><circle cx='12' cy='10' r='2.5'/></svg>", bg: "#15303a", fg: "#22c0b3" },
+  { key: "menu", label: "مشاهدات المنيو", sub: "فتح قائمة الطعام", icon: "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 4.5A2.5 2.5 0 0 1 6.5 2H20v15H6.5A2.5 2.5 0 0 0 4 19.5z'/><path d='M4 19.5V21h16v-2'/></svg>", bg: "#3a1d1d", fg: "#f0655b" }
 ];
 
 function summaryCardsHtml(values) {
@@ -170,7 +170,7 @@ function summaryCardsHtml(values) {
     '<div class="sbn-card" style="background:var(--surface-2);border:1px solid var(--line-strong);border-radius:14px;padding:12px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
         '<span style="width:34px;height:34px;border-radius:10px;background:' + c.bg + ';color:' + c.fg + ';display:flex;align-items:center;justify-content:center">' +
-          '<i class="ti ' + c.icon + '" aria-hidden="true" style="font-size:18px"></i></span>' +
+          c.icon + '</span>' +
       "</div>" +
       '<div style="font-size:13px;opacity:.75">' + esc(c.label) + "</div>" +
       '<div style="font-size:24px;font-weight:500;margin:2px 0">' + Number(values[c.key] || 0).toLocaleString("en-US") + "</div>" +
@@ -207,7 +207,7 @@ function renderStatsHeader() {
       '<h1 class="section-title" style="margin:0">الإحصائيات</h1>' +
       '<div style="display:flex;gap:6px">' +
         '<span style="border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;font-size:13px;white-space:nowrap">إحصائيات شهر ' + beirutMonthNumber() + "</span>" +
-        '<button type="button" class="btn btn-ghost btn-sm" aria-label="تحديث" onclick="window.loadStatsPage()"><i class="ti ti-refresh" aria-hidden="true"></i></button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" aria-label="تحديث" onclick="window.loadStatsPage()" style="display:flex;align-items:center;justify-content:center;min-width:40px;min-height:36px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.3L21 8"/><path d="M21 3v5h-5"/></svg></button>' +
       "</div>" +
     "</div>" +
     '<div style="display:flex;align-items:center;gap:8px;font-size:13px;opacity:.8">' +
