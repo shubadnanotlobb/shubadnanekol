@@ -70,16 +70,16 @@ function render() {
         st.id = "sbnSoonStyle";
         st.textContent =
           "@keyframes sbnSoonRing{0%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}70%{box-shadow:0 0 0 16px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}" +
-          ".sbn-soon-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}" +
-          ".sbn-soon-txt{display:flex;align-items:center;justify-content:center;height:50px;padding:0 26px;border-radius:16px;background:rgba(12,22,20,.82);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;font-size:17px;letter-spacing:.5px;animation:sbnSoonRing 1.8s ease-out infinite}" +
+          ".sbn-soon-wrap{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center}" +
+          ".sbn-soon-txt{display:flex;align-items:center;justify-content:center;height:50px;padding:0 26px;border-radius:16px;background:transparent;border:0;color:#fff;font-weight:700;font-size:17px;letter-spacing:.5px;animation:sbnSoonRing 1.8s ease-out infinite}" +
           "@media (prefers-reduced-motion:reduce){.sbn-soon-txt{animation:none}}";
         document.head.appendChild(st);
       }
       const soonImg = card.querySelector("img");
-      if (soonImg) soonImg.style.filter = "brightness(1.3)";
       const soonScrim = card.querySelector(".rc2-scrim");
       if (soonScrim) soonScrim.style.display = "none";
       card.insertAdjacentHTML("beforeend",
+        '<span aria-hidden="true" style="position:absolute;inset:0;z-index:2;background:rgba(0,0,0,.45);border-radius:inherit"></span>' +
         '<span class="sbn-soon-wrap"><span class="sbn-soon-txt">Coming soon</span></span>');
       card.setAttribute("aria-disabled", "true");
     }
