@@ -14,7 +14,7 @@ const panel = document.createElement("section");
 panel.className = "panel";
 panel.innerHTML = `
   <h3 class="panel-title">المناطق</h3>
-  <input class="field-control" id="regName" placeholder="اسم المنطقة ا">
+  <input class="field-control" id="regName" placeholder="اسم المنطقة ">
   <input class="field-control field-control--follow" id="regEn" placeholder="بالإنجليزي: SAIDA" dir="ltr">
   <div class="upload-help-text">صورة الخلفية</div>
   <input type="file" id="regFile" accept="image/*">
