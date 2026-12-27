@@ -5752,7 +5752,7 @@ function renderRestaurantMatches(rawQuery) {
   box.innerHTML =
     '<div class="section-sub" style="margin-bottom:4px">مطاعم</div>' +
     found.map((r) => {
-      const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24);
+           const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays);
       const pic = r.logo || r.cover || "";
       return (
         '<button type="button" class="search-result" data-rest="' + escapeHtml(r.id) + '">' +
@@ -5842,7 +5842,7 @@ function renderSavedPage() {
   }
 
   box.innerHTML = items.map((r) => {
-    const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24);
+        const closed = isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays);
     const pic = r.logo || r.cover || "";
     return (
       '<button type="button" class="search-result" data-rest="' + escapeHtml(r.id) + '">' +
