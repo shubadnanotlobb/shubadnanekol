@@ -4,6 +4,33 @@ import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
 import { getStorage, ref, uploadBytes, getDownloadURL }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
+// تصغير حجم الملف (الميجا) بدون ما تتغير أبعاد الصورة: بنخفّض جودة الضغط تدريجياً لحد ما تصير خفيفة
+async function shrinkImage(file, targetBytes = 1000 * 1000) {
+  if (!file || !file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    let blob = null;
+    for (let q = 0.9; q >= 0.5; q -= 0.08) {
+      const attempt = await new Promise(res => canvas.toBlob(res, "image/webp", q));
+      if (!attempt || attempt.type !== "image/webp") return file;
+      blob = attempt;
+      if (blob.size <= targetBytes) break;
+    }
+    if (!blob || blob.size >= file.size) return file;
+    const name = (file.name || "image").replace(/\.[^.]+$/, "") + ".webp";
+    return new File([blob], name, { type: "image/webp" });
+  } catch (e) {
+    return file;
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+  }
+}
+
 const db = getFirestore(getApp());
 const storage = getStorage(getApp());
 let regions = [];
@@ -172,7 +199,8 @@ $("regSave").onclick = async () => {
     }
     if (file) {
       const fileRef = ref(storage, "restaurant-images/region_imgs/cover/" + Date.now());
-      await uploadBytes(fileRef, file, { contentType: file.type });
+      const small = await shrinkImage(file);
+      await uploadBytes(fileRef, small, { contentType: small.type });
       data.imgUrl = await getDownloadURL(fileRef);
     }
     if (editId) await updateDoc(doc(db, "regions", editId), data);
@@ -183,6 +211,96 @@ $("regSave").onclick = async () => {
   } catch (e) {
     console.error(e);
     window.showToast("ما انحفظت: " + e.message, "error");
+  }
+};
+
+/* ===== تصغير الصور القديمة (مرة وحدة من زر الأدمن) ===== */
+const shrinkBtn = document.createElement("button");
+shrinkBtn.type = "button";
+shrinkBtn.className = "btn btn-block";
+shrinkBtn.style.margin = "8px 0";
+shrinkBtn.textContent = "صغّر الصور القديمة";
+document.getElementById("regList").before(shrinkBtn);
+
+// يصغّر صورة من رابط ويرفعها كنسخة خفيفة، ويرجّع null إذا ما في داعي
+async function shrinkOldUrl(url, folder) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error("ما قدرنا نحمّل الصورة");
+  const blob = await resp.blob();
+  if (blob.size < 1000 * 1000) return null;
+  const src = new File([blob], "old.jpg", { type: blob.type || "image/jpeg" });
+  const small = await shrinkImage(src);
+  if (small === src) return null;
+  const path = folder + "/" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + ".webp";
+  const sref = ref(storage, path);
+  await uploadBytes(sref, small, { contentType: "image/webp" });
+  return { url: await getDownloadURL(sref), path };
+}
+
+let shrinkingOld = false;
+shrinkBtn.onclick = async () => {
+  if (shrinkingOld) return;
+  if (!(await window.showConfirm("تصغير كل الصور القديمة الثقيلة؟ بياخد شوي وقت، ولا تسكّر الصفحة لحد ما تخلص."))) return;
+  shrinkingOld = true;
+  shrinkBtn.disabled = true;
+  let done = 0;
+  let failed = 0;
+  try {
+    for (const r of regions) {
+      if (!r.imgUrl) continue;
+      try {
+        const out = await shrinkOldUrl(r.imgUrl, "restaurant-images/region_imgs/cover");
+        if (out) {
+          await updateDoc(doc(db, "regions", r.id), { imgUrl: out.url });
+          done++;
+        }
+      } catch (e) {
+        failed++;
+        console.warn(e);
+      }
+    }
+    const list = (window.getLoadedRestaurants && window.getLoadedRestaurants()) || [];
+    for (const rest of list) {
+      const patch = {};
+      try {
+        if (rest.cover) {
+          const o = await shrinkOldUrl(rest.cover, "restaurant-images/" + rest.id + "/cover");
+          if (o) { patch.cover = o.url; patch.coverStoragePath = o.path; done++; }
+        }
+        if (rest.logo) {
+          const o = await shrinkOldUrl(rest.logo, "restaurant-images/" + rest.id + "/logo");
+          if (o) { patch.logo = o.url; patch.logoStoragePath = o.path; done++; }
+        }
+        if (Array.isArray(rest.gallery) && rest.gallery.length) {
+          const newUrls = [...rest.gallery];
+          const newPaths = Array.isArray(rest.galleryStoragePaths) ? [...rest.galleryStoragePaths] : [];
+          let changed = false;
+          for (let i = 0; i < rest.gallery.length; i++) {
+            const o = await shrinkOldUrl(rest.gallery[i], "restaurant-images/" + rest.id + "/gallery");
+            if (o) {
+              newUrls[i] = o.url;
+              newPaths[i] = o.path;
+              changed = true;
+              done++;
+            }
+          }
+          if (changed) {
+            patch.gallery = newUrls;
+            patch.galleryStoragePaths = newPaths;
+          }
+        }
+        if (Object.keys(patch).length) {
+          await updateDoc(doc(db, "restaurants", rest.id), patch);
+        }
+      } catch (e) {
+        failed++;
+        console.warn(e);
+      }
+    }
+    window.showToast("خلصنا: صغّرنا " + done + " صورة" + (failed ? "، وفشل " + failed : ""), failed ? "error" : "success");
+  } finally {
+    shrinkingOld = false;
+    shrinkBtn.disabled = false;
   }
 };
 
