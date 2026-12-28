@@ -190,8 +190,10 @@ function findNearest() {
 function applyRec() {
   sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
+  // ارجع رجّع الكروت المنقولة فوق (إذا كانت موجودة من قبل)
+  column.querySelectorAll(".region-card.rc2").forEach(c => { if (c !== hero) c.remove(); });
   if (!sbnNearest) return;
-  document.querySelectorAll(".region-card.rc2").forEach(card => {
+  cards.querySelectorAll(".region-card.rc2").forEach(card => {
     if (card.classList.contains("is-soon")) return;
     const name = (card.querySelector(".rc2-name")?.textContent || "").trim();
     if (name !== sbnNearest) return;
@@ -199,14 +201,77 @@ function applyRec() {
     b.className = "sbn-rec";
     b.textContent = "Recommended";
     card.appendChild(b);
+    column.insertBefore(card, hero);
   });
+  if (hero && sbnNearest === ((hero.querySelector(".rc2-name")?.textContent || "").trim())) {
+    if (!hero.querySelector(".sbn-rec")) {
+      const hb = document.createElement("span");
+      hb.className = "sbn-rec";
+      hb.textContent = "Recommended";
+      hero.appendChild(hb);
+    }
+  }
 }
-if (navigator.geolocation) {
+/* ===== طلب الموقع برسالة من الموقع ===== */
+const SBN_LOC_KEY = "sbnLocState";
+let locCard = null;
+function askLocation() {
+  if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(pos => {
     sbnPos = { la: pos.coords.latitude, lo: pos.coords.longitude };
+    try { localStorage.setItem(SBN_LOC_KEY, "yes"); } catch (e) {}
+    hideLocCard();
     applyRec();
-  }, () => {}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    if (window.showToast) window.showToast("تمام! المنطقة الأقرب إلك عليها Recommended", "success");
+  }, err => {
+    const msg = err && err.code === 1 ? "الموقع مقفول بالمتصفح أو بالتلفون. افتح إعدادات الموقع وفعّله لهالموقع."
+      : err && err.code === 2 ? "ما قدرنا نحدد موقعك. فعّل خدمة الموقع (GPS) بالتلفون وجرّب مرة تانية."
+      : "انتهت المهلة، جرّب مرة تانية.";
+    if (window.showToast) window.showToast(msg, "error");
+    if (err && err.code === 1) { try { localStorage.setItem(SBN_LOC_KEY, "no"); } catch (e) {} }
+    hideLocCard();
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
 }
+function hideLocCard() {
+  if (locCard) { locCard.remove(); locCard = null; }
+}
+function showLocCard() {
+  if (locCard) return;
+  locCard = document.createElement("div");
+  locCard.className = "sbn-loc";
+  locCard.innerHTML =
+    '<div class="sbn-loc-title">السماح بتفعيل اللوكيشن</div>' +
+    '<div class="sbn-loc-text">بخدمتك بشكل أفضل، يرجى السماح لمعرفة موقعك لخدمتك بشكل أفضل.</div>' +
+    '<div class="sbn-loc-btns"><button type="button" class="sbn-loc-ok">سماح</button><button type="button" class="sbn-loc-no">رفض</button></div>';
+  document.body.appendChild(locCard);
+  locCard.querySelector(".sbn-loc-ok").onclick = askLocation;
+  locCard.querySelector(".sbn-loc-no").onclick = () => {
+    try { localStorage.setItem(SBN_LOC_KEY, "no"); } catch (e) {}
+    hideLocCard();
+  };
+}
+(function sbnLocStart() {
+  const st = document.createElement("style");
+  st.textContent =
+    ".sbn-loc{position:fixed;left:0;right:0;bottom:0;z-index:700;height:50vh;min-height:300px;box-sizing:border-box;background:#0f1a17;border-top:1px solid rgba(226,185,95,.55);border-radius:22px 22px 0 0;padding:28px 22px 26px;color:#fff;box-shadow:0 -10px 30px rgba(0,0,0,.5);direction:rtl;text-align:right;display:flex;flex-direction:column;justify-content:space-between;animation:sbnLocUp .35s ease-out}" +
+    "@keyframes sbnLocUp{from{transform:translateY(100%)}to{transform:translateY(0)}}" +
+    ".sbn-loc-title{font-weight:800;font-size:22px;color:#f6d68e;line-height:1.3}" +
+    ".sbn-loc-text{font-size:17px;line-height:1.8;opacity:.92}" +
+    ".sbn-loc-btns{display:flex;flex-direction:column;gap:10px}" +
+    ".sbn-loc-btns button{width:100%;height:52px;border-radius:14px;font:inherit;font-weight:700;font-size:17px;cursor:pointer}" +
+    ".sbn-loc-ok{background:#3fb984;border:1px solid #3fb984;color:#06140e}" +
+    ".sbn-loc-no{background:transparent;border:1px solid rgba(255,255,255,.25);color:#fff}";
+  document.head.appendChild(st);
+  let state = "", at = 0;
+  try {
+    state = localStorage.getItem(SBN_LOC_KEY) || "";
+    at = Number(localStorage.getItem(SBN_LOC_KEY + "_at") || 0);
+  } catch (e) {}
+  if (state === "no") return;
+  if (state === "yes") { askLocation(); return; }
+  if (state === "later" && Date.now() - at < 3 * 24 * 3600 * 1000) return;
+  setTimeout(showLocCard, 3000);
+})();
 
 onSnapshot(collection(db, "regions"), snap => {
   regions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
