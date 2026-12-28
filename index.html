@@ -110,16 +110,8 @@
       if (modal) modal.style.display = 'none';
   }
     </script>
-<style>
-/* لودينج المناطق: ما بتنعرض شي لحد ما تجي كلها مع بعض */
-.regions-loader{display:none}
-body.regions-loading .regions-loader{display:flex;justify-content:center;align-items:center;min-height:300px}
-body.regions-loading .home-top{display:none}
-.regions-spin{width:44px;height:44px;border:4px solid rgba(255,255,255,.15);border-top-color:#3fb984;border-radius:50%;animation:regions-spin .8s linear infinite}
-@keyframes regions-spin{to{transform:rotate(360deg)}}
-</style>
 </head>
-<body class="is-home regions-loading">
+<body class="is-home">
 
 <!-- ============================ LAUNCH SPLASH ============================ -->
 <!-- First open of the session: the mark assembles, one pass of light, then it
@@ -170,9 +162,7 @@ body.regions-loading .home-top{display:none}
             </div>
         </div>
 
-        <div class="regions-loader" id="regionsLoader" aria-label="جاري التحميل"><span class="regions-spin"></span></div>
-<script>setTimeout(function(){document.body.classList.remove("regions-loading");},8000);</script>
-<div class="home-top">
+        <div class="home-top">
 <a href="javascript:void(0);" onclick="window.openCategories && window.openCategories()" class="region-card rc2" data-lat="33.8515308" data-lng="35.500282">
                 <img class="rc2-img fade-img" src="1789188520770%281%29.png" alt="منطقة الضاحية">
                 <span class="rc2-scrim"></span>
