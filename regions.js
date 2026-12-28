@@ -9,6 +9,32 @@ const storage = getStorage(getApp());
 let regions = [];
 let editId = "";
 
+// المناطق الثابتة: كروت مكتوبة بالـ index.html (class region-static)
+// الصورة والإحداثية والـ id بتجي من الداتابيز حسب الاسم
+const staticEls = Array.from(document.querySelectorAll(".region-static"));
+const staticNames = new Set(staticEls.map(el => (el.dataset.name || "").trim()));
+let regionsView = [];
+function buildView() {
+  regionsView = regions.filter(r => r.name.trim() !== "الضاحية").sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  return regionsView;
+}
+function syncStatic() {
+  staticEls.forEach(el => {
+    const name = (el.dataset.name || "").trim();
+    const db = regions.find(r => r.name.trim() === name);
+    el.dataset.region = db ? db.id : "";
+    el.dataset.lat = db && typeof db.lat === "number" ? String(db.lat) : "";
+    el.dataset.lng = db && typeof db.lng === "number" ? String(db.lng) : "";
+    const img = el.querySelector(".rc2-img");
+    if (img) {
+      if (db && db.imgUrl) img.src = db.imgUrl;
+      else img.removeAttribute("src");
+    }
+    const en = el.querySelector(".rc2-en");
+    if (en && db && db.en) en.textContent = db.en;
+  });
+}
+
 // خانة إضافة المناطق بالأدمن
 const panel = document.createElement("section");
 panel.className = "panel";
@@ -37,10 +63,13 @@ const column = document.createElement("div");
 column.style.minWidth = "0";
 hero.before(column);
 column.append(hero, cards);
+// المناطق الثابتة اللي بالـ HTML تنحط بعد الضاحية
+staticEls.forEach(el => column.insertBefore(el, cards));
 
 const $ = id => document.getElementById(id);
 
 function render() {
+  syncStatic();
   cards.innerHTML = "";
   $("regList").innerHTML = "";
   const select = $("adminRegion");
@@ -48,9 +77,8 @@ function render() {
   select.innerHTML = "";
   select.add(new Option("الضاحية", ""));
 
-  hero.style.display = regions.some(x => x.name.trim() === "الضاحية") ? "none" : "";
-  [...regions].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).forEach(r => {
-    select.add(new Option(r.name, r.id));
+  buildView().forEach(r => {
+    if (r.id) select.add(new Option(r.name, r.id));
 
     const card = document.createElement("a");
     card.href = "javascript:void(0)";
@@ -86,7 +114,8 @@ function render() {
       card.setAttribute("aria-disabled", "true");
     }
     card.onclick = () => { if (!r.soon) window.openCategories(); };
-    cards.appendChild(card);
+    if (r.name.trim() !== "الضاحية" && !staticNames.has(r.name.trim())) cards.appendChild(card);
+    if (!r.id) return;
 
     const row = document.createElement("div");
     row.className = "admin-row";
@@ -172,7 +201,7 @@ document.addEventListener("click", e => {
 });
 
 /* ===== الأقرب للزبون: Recommended ===== */
-const BASE_CENTERS = [{ name: "الضاحية", lat: 33.8515308, lng: 35.500282 }];
+const BASE_CENTERS = [{ name: "الضاحية", lat: Number(hero.dataset.lat), lng: Number(hero.dataset.lng) }];
 let sbnPos = null;
 let sbnNearest = "";
 (function sbnRecStyle() {
@@ -182,9 +211,12 @@ let sbnNearest = "";
 })();
 function findNearest() {
   if (!sbnPos) return "";
-  const hasDahyeDoc = regions.some(r => r.name.trim() === "الضاحية" && typeof r.lat === "number" && typeof r.lng === "number");
-  const list = [...(hasDahyeDoc ? [] : BASE_CENTERS), ...regions
-    .filter(r => !r.soon && typeof r.lat === "number" && typeof r.lng === "number")
+  const staticCenters = Array.from(document.querySelectorAll(".region-static")).map(el => ({
+    name: (el.querySelector(".rc2-name")?.textContent || "").trim(),
+    lat: Number(el.dataset.lat), lng: Number(el.dataset.lng)
+  })).filter(c => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+  const list = [...BASE_CENTERS, ...staticCenters, ...regionsView
+    .filter(r => r.name.trim() !== "الضاحية" && !r.soon && typeof r.lat === "number" && typeof r.lng === "number")
     .map(r => ({ name: r.name, lat: r.lat, lng: r.lng }))];
   let best = "", bestD = Infinity;
   list.forEach(c => {
@@ -197,9 +229,11 @@ function applyRec() {
   sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
   // ارجع رجّع الكروت المنقولة فوق (إذا كانت موجودة من قبل)
-  column.querySelectorAll(":scope > .region-card.rc2").forEach(c => { if (c !== hero) c.remove(); });
+  column.querySelectorAll(":scope > .region-card.rc2[data-region]:not(.region-static)").forEach(c => c.remove());
+  staticEls.forEach(el => column.insertBefore(el, cards));
   if (!sbnNearest) return;
-  cards.querySelectorAll(".region-card.rc2").forEach(card => {
+  document.querySelectorAll(".region-card.rc2").forEach(card => {
+    if (card === hero) return;
     if (card.classList.contains("is-soon")) return;
     const name = (card.querySelector(".rc2-name")?.textContent || "").trim();
     if (name !== sbnNearest) return;
