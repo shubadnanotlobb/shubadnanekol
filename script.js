@@ -1169,6 +1169,10 @@ function resetAdminForm() {
   if (adminName)
     adminName.value = "";
 
+  const adminPinReset = document.getElementById("adminPin");
+  if (adminPinReset)
+    adminPinReset.value = "";
+
   if (adminDesc)
     adminDesc.value = "";
 
@@ -1436,6 +1440,27 @@ async function uploadRestaurantGallery(
 
 async function saveRestaurantToFirebase() {
 
+  const pinValue = getPinValue();
+  if (Number.isNaN(pinValue)) {
+    alert("رقم التثبيت لازم يكون من 1 لـ 20");
+    return;
+  }
+  if (pinValue !== null) {
+    const pinCat = document.getElementById("adminCategory")?.value;
+    const pinRegion = document.getElementById("adminRegion")?.value || "";
+    const pinDocId = document.getElementById("editDocId")?.value.trim();
+    const taken = allRestaurants.some(r =>
+      r.id !== pinDocId &&
+      r.category === pinCat &&
+      (r.region || "") === pinRegion &&
+      r.pin === pinValue
+    );
+    if (taken) {
+      alert("الرقم " + pinValue + " مستعمل بهالقسم. اختار رقم تاني أو فضّي الخانة.");
+      return;
+    }
+  }
+
   const docId =
     document.getElementById("editDocId")?.value.trim();
 
@@ -1661,6 +1686,7 @@ async function saveRestaurantToFirebase() {
       const newRestaurantData = {
         region: document.getElementById("adminRegion")?.value || "",
                 closedDays: getClosedDays(),
+        pin: pinValue,
         
         category,
 
@@ -1892,6 +1918,7 @@ async function saveRestaurantToFirebase() {
     const restaurantData = {
         region: document.getElementById("adminRegion")?.value || "",
             closedDays: getClosedDays(),
+        pin: pinValue,
       category,
 
       name,
@@ -3321,6 +3348,14 @@ function closedDayBoxes() {
   return [...document.querySelectorAll("#adminClosedDays input")];
 }
 
+// رقم التثبيت: فاضي = null، ومن 1 لـ 20 = رقم، غير هيك = NaN
+function getPinValue() {
+  const raw = (document.getElementById("adminPin")?.value || "").trim();
+  if (raw === "") return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 20 ? n : NaN;
+}
+
 function getClosedDays() {
   return closedDayBoxes().filter((c) => c.checked).map((c) => Number(c.value));
 }
@@ -3686,9 +3721,12 @@ function renderRestaurantsList(
 
   const rank = {};
   restaurantListOrder.ids.forEach((id, i) => { rank[id] = i; });
-  const byRank = (a, b) =>
-    (rank[a.id] !== undefined ? rank[a.id] : 1e9) -
-    (rank[b.id] !== undefined ? rank[b.id] : 1e9);
+  // المثبّتين فوق حسب رقمهم، والباقيين بعدهم بالترتيب العشوائي
+  const pinKey = r =>
+    (typeof r.pin === "number" && r.pin >= 1 && r.pin <= 20)
+      ? r.pin
+      : 100 + (rank[r.id] !== undefined ? rank[r.id] : 1e9);
+  const byRank = (a, b) => pinKey(a) - pinKey(b);
 
   const ordered = filtered.slice().sort(byRank);
    const openRestaurants = ordered.filter(r => !isRestaurantClosed(r.openTime, r.closeTime, r.open24, r.closedDays));
@@ -4572,6 +4610,10 @@ function editRestaurant(
       restaurant.name || "";
 
 
+
+  const adminPinEdit = document.getElementById("adminPin");
+  if (adminPinEdit)
+    adminPinEdit.value = typeof restaurant.pin === "number" ? restaurant.pin : "";
   if (adminDesc)
 
     adminDesc.value =
