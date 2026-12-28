@@ -154,11 +154,47 @@ document.addEventListener("click", e => {
   $("adminRegion").value = (r && r.region) || "";
 });
 
+/* ===== الأقرب للزبون: Recommended ===== */
+const SBN_CENTERS = { "الضاحية": [33.8515, 35.5003], "إقليم التفاح": [33.4862, 35.5176] };
+let sbnNearest = "";
+(function sbnRecStyle() {
+  const st = document.createElement("style");
+  st.textContent = ".sbn-rec{position:absolute;top:14px;left:14px;z-index:4;background:#e2b95f;color:#1a1305;font-size:12px;font-weight:800;letter-spacing:.3px;padding:4px 10px;border-radius:999px;pointer-events:none}";
+  document.head.appendChild(st);
+})();
+function applyRec() {
+  document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
+  if (!sbnNearest) return;
+  document.querySelectorAll(".region-card.rc2").forEach(card => {
+    if (card.classList.contains("is-soon")) return;
+    const name = (card.querySelector(".rc2-name")?.textContent || "").trim();
+    if (name !== sbnNearest) return;
+    const b = document.createElement("span");
+    b.className = "sbn-rec";
+    b.textContent = "Recommended";
+    card.appendChild(b);
+  });
+}
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(pos => {
+    const la = pos.coords.latitude, lo = pos.coords.longitude;
+    let best = "", bestD = Infinity;
+    Object.entries(SBN_CENTERS).forEach(([name, c]) => {
+      const d = (la - c[0]) ** 2 + ((lo - c[1]) * Math.cos(la * Math.PI / 180)) ** 2;
+      if (d < bestD) { bestD = d; best = name; }
+    });
+    sbnNearest = best;
+    applyRec();
+  }, () => {}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+}
+
 onSnapshot(collection(db, "regions"), snap => {
   regions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   render();
+  applyRec();
 });
 render();
+applyRec();
 // عدّاد الأشخاص لكل منطقة
 import { setDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
