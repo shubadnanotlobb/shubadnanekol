@@ -112,7 +112,8 @@
     </script>
 <style>
 /* ===== شكل كرت المنطقة: شبكة 2×2 ===== */
-.home-top > div:not(.home-side){display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0;align-items:start}
+.home-top > div:not(.home-side){display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0;align-items:start;direction:ltr}
+.region-card.rc2{direction:rtl}
 .home-top > div:not(.home-side) > div{display:contents}
 .region-card.rc2{width:auto!important;margin:0!important;min-height:0!important;height:auto;aspect-ratio:3/4;border-radius:20px;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 24px rgba(0,0,0,.35)}
 .region-card.rc2 .rc2-scrim{background:linear-gradient(180deg,rgba(7,12,28,.10) 0%,rgba(7,12,28,.30) 45%,rgba(7,12,28,.90) 100%)}
@@ -124,9 +125,15 @@
 .region-card.rc2 .rc2-cta{height:40px;padding:0 12px;gap:6px;font-size:13px;white-space:nowrap;margin-bottom:0;background:#3fb984;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}
 .region-card.rc2 .rc2-arrow{width:16px;height:16px;padding:0;background:transparent;animation:none}
 .region-card.rc2 .sbn-rec{left:auto;right:12px;top:12px}
+/* ===== لودينج المناطق: ما بتنعرض شي لحد ما تجي كلها مع بعض ===== */
+.regions-loader{display:none}
+body.regions-loading .regions-loader{display:flex;justify-content:center;align-items:center;min-height:300px}
+body.regions-loading .home-top{display:none}
+.regions-spin{width:44px;height:44px;border:4px solid rgba(255,255,255,.15);border-top-color:#3fb984;border-radius:50%;animation:regions-spin .8s linear infinite}
+@keyframes regions-spin{to{transform:rotate(360deg)}}
 </style>
 </head>
-<body class="is-home">
+<body class="is-home regions-loading">
 
 <!-- ============================ LAUNCH SPLASH ============================ -->
 <!-- First open of the session: the mark assembles, one pass of light, then it
@@ -177,7 +184,9 @@
             </div>
         </div>
 
-        <div class="home-top">
+        <div class="regions-loader" id="regionsLoader" aria-label="جاري التحميل"><span class="regions-spin"></span></div>
+<script>setTimeout(function(){document.body.classList.remove("regions-loading");},8000);</script>
+<div class="home-top">
 <a href="javascript:void(0);" onclick="window.openCategories && window.openCategories()" class="region-card rc2" data-lat="33.8515308" data-lng="35.500282">
                 <img class="rc2-img fade-img" src="1789188520770%281%29.png" alt="منطقة الضاحية">
                 <span class="rc2-scrim"></span>
