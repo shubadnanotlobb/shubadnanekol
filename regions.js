@@ -313,11 +313,30 @@ function showLocCard() {
   setTimeout(showLocCard, 3000);
 })();
 
+// كل المناطق تنعرض مع بعض: بعد ما تجي الداتا والصور
+let regionsRevealed = false;
+function revealRegions() {
+  if (regionsRevealed) return;
+  regionsRevealed = true;
+  const done = () => document.body.classList.remove("regions-loading");
+  const pending = Array.from(document.querySelectorAll(".home-top .rc2-img"))
+    .filter(i => i.getAttribute("src") && !i.complete);
+  if (!pending.length) return done();
+  let left = pending.length;
+  const tick = () => { if (--left <= 0) done(); };
+  pending.forEach(i => {
+    i.addEventListener("load", tick, { once: true });
+    i.addEventListener("error", tick, { once: true });
+  });
+  setTimeout(done, 5000);
+}
+
 onSnapshot(collection(db, "regions"), snap => {
   regions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   render();
   applyRec();
-});
+  revealRegions();
+}, () => revealRegions());
 render();
 applyRec();
 // عدّاد الأشخاص لكل منطقة
