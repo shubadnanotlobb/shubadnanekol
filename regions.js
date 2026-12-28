@@ -155,7 +155,7 @@ document.addEventListener("click", e => {
 });
 
 /* ===== الأقرب للزبون: Recommended ===== */
-const SBN_CENTERS = { "الضاحية": [33.8515, 35.5003], "إقليم التفاح": [33.4862, 35.5176] };
+const SBN_CENTERS = { "الضاحية": [33.8515308, 35.500282] };
 let sbnNearest = "";
 (function sbnRecStyle() {
   const st = document.createElement("style");
