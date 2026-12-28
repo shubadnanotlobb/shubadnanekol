@@ -70,11 +70,8 @@ function render() {
         st.id = "sbnSoonStyle";
         st.textContent =
           "@keyframes sbnSoonRing{0%{box-shadow:0 0 0 0 rgba(246,214,142,.6)}70%{box-shadow:0 0 0 16px rgba(246,214,142,0)}100%{box-shadow:0 0 0 0 rgba(246,214,142,0)}}" +
-          "@keyframes sbnCtaRing{0%{box-shadow:0 0 0 0 rgba(63,185,132,.55)}70%{box-shadow:0 0 0 6px rgba(63,185,132,0)}100%{box-shadow:0 0 0 0 rgba(63,185,132,0)}}" +
-          ".region-card.rc2 .rc2-cta{animation:sbnCtaRing 1.8s ease-out infinite,rc2-float 2.4s ease-in-out infinite}" +
           ".sbn-soon-wrap{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center}" +
           ".sbn-soon-txt{display:flex;align-items:center;justify-content:center;height:34px;padding:0 16px;border-radius:999px;background:rgba(58,42,12,.88);border:1.5px solid #e2b95f;color:#f6d68e;font-weight:800;font-size:13px;letter-spacing:.3px;white-space:nowrap;box-shadow:0 0 12px rgba(226,185,95,.35);animation:sbnSoonRing 1.8s ease-out infinite}" +
-          "@media (prefers-reduced-motion:reduce){.sbn-soon-txt,.region-card.rc2 .rc2-cta{animation:none}}";
         document.head.appendChild(st);
       }
       const soonImg = card.querySelector("img");
