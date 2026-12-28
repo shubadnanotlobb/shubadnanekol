@@ -1,0 +1,26 @@
+// تصغير حجم الملف (الميجا) بدون ما تتغير أبعاد الصورة: بنخفّض جودة الضغط تدريجياً لحد ما تصير خفيفة
+async function shrinkImage(file, targetBytes = 1000 * 1000) {
+  if (!file || !file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    let blob = null;
+    for (let q = 0.9; q >= 0.5; q -= 0.08) {
+      const attempt = await new Promise(res => canvas.toBlob(res, "image/webp", q));
+      if (!attempt || attempt.type !== "image/webp") return file;
+      blob = attempt;
+      if (blob.size <= targetBytes) break;
+    }
+    if (!blob || blob.size >= file.size) return file;
+    const name = (file.name || "image").replace(/\.[^.]+$/, "") + ".webp";
+    return new File([blob], name, { type: "image/webp" });
+  } catch (e) {
+    return file;
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+  }
+}
