@@ -1,7 +1,7 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, getDownloadURL }
+import { getStorage, ref, uploadBytes, getDownloadURL, getBytes, getMetadata }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
 // تصغير حجم الملف (الميجا) بدون ما تتغير أبعاد الصورة: بنخفّض جودة الضغط تدريجياً لحد ما تصير خفيفة
@@ -222,13 +222,20 @@ shrinkBtn.style.margin = "8px 0";
 shrinkBtn.textContent = "صغّر الصور القديمة";
 document.getElementById("regList").before(shrinkBtn);
 
-// يصغّر صورة من رابط ويرفعها كنسخة خفيفة، ويرجّع null إذا ما في داعي
+// مسار الملف داخل Storage من الرابط
+function storagePathFromUrl(url) {
+  const m = url.match(/\/o\/([^?]+)/);
+  if (!m) throw new Error("رابط صورة مش معروف");
+  return decodeURIComponent(m[1]);
+}
+
+// يصغّر صورة قديمة ويرفعها كنسخة خفيفة، ويرجّع null إذا ما في داعي
 async function shrinkOldUrl(url, folder) {
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error("ما قدرنا نحمّل الصورة");
-  const blob = await resp.blob();
-  if (blob.size < 1000 * 1000) return null;
-  const src = new File([blob], "old.jpg", { type: blob.type || "image/jpeg" });
+  const oldRef = ref(storage, storagePathFromUrl(url));
+  const meta = await getMetadata(oldRef);
+  if ((meta.size || 0) < 1000 * 1000) return null;
+  const bytes = await getBytes(oldRef);
+  const src = new File([bytes], "old.jpg", { type: meta.contentType || "image/jpeg" });
   const small = await shrinkImage(src);
   if (small === src) return null;
   const path = folder + "/" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + ".webp";
@@ -245,6 +252,7 @@ shrinkBtn.onclick = async () => {
   shrinkBtn.disabled = true;
   let done = 0;
   let failed = 0;
+  let firstErr = null;
   try {
     for (const r of regions) {
       if (!r.imgUrl) continue;
@@ -256,6 +264,7 @@ shrinkBtn.onclick = async () => {
         }
       } catch (e) {
         failed++;
+        if (!firstErr) firstErr = e;
         console.warn(e);
       }
     }
@@ -294,10 +303,11 @@ shrinkBtn.onclick = async () => {
         }
       } catch (e) {
         failed++;
+        if (!firstErr) firstErr = e;
         console.warn(e);
       }
     }
-    window.showToast("خلصنا: صغّرنا " + done + " صورة" + (failed ? "، وفشل " + failed : ""), failed ? "error" : "success");
+    window.showToast("خلصنا: صغّرنا " + done + " صورة" + (failed ? "، وفشل " + failed + (firstErr ? " (" + (firstErr.message || firstErr) + ")" : "") : ""), failed ? "error" : "success");
   } finally {
     shrinkingOld = false;
     shrinkBtn.disabled = false;
