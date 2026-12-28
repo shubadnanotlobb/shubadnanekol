@@ -16,6 +16,7 @@ panel.innerHTML = `
   <h3 class="panel-title">المناطق</h3>
   <input class="field-control" id="regName" placeholder="اسم المنطقة ">
   <input class="field-control field-control--follow" id="regEn" placeholder="ENGLISH" dir="ltr">
+  <input class="field-control" id="regCoords" placeholder="الإحداثيات: خط العرض, خط الطول" dir="ltr">
   <div class="upload-help-text">صورة الخلفية</div>
   <input type="file" id="regFile" accept="image/*">
   <button class="btn btn-primary btn-block" type="button" id="regSave" style="margin:12px 0">حفظ المنطقة</button>
@@ -105,6 +106,7 @@ function render() {
       editId = r.id;
       $("regName").value = r.name;
       $("regEn").value = r.en || "";
+      $("regCoords").value = (typeof r.lat === "number" && typeof r.lng === "number") ? (r.lat + ", " + r.lng) : "";
     };
     del.onclick = async () => {
       const used = (window.getLoadedRestaurants() || []).some(x => x.region === r.id);
@@ -124,6 +126,16 @@ $("regSave").onclick = async () => {
   if (!name) return window.showToast("اكتب اسم المنطقة", "error");
   try {
     const data = { name, en: $("regEn").value.trim().toUpperCase() };
+    const coordText = $("regCoords").value.trim();
+    if (coordText) {
+      const parts = coordText.split(/[,\s]+/).filter(Boolean).map(Number);
+      if (parts.length !== 2 || parts.some(n => !Number.isFinite(n))) return window.showToast("الإحداثيات لازم تكون: خط العرض, خط الطول", "error");
+      data.lat = parts[0];
+      data.lng = parts[1];
+    } else if (editId) {
+      data.lat = null;
+      data.lng = null;
+    }
     if (file) {
       const fileRef = ref(storage, "restaurant-images/region_imgs/cover/" + Date.now());
       await uploadBytes(fileRef, file, { contentType: file.type });
@@ -132,7 +144,7 @@ $("regSave").onclick = async () => {
     if (editId) await updateDoc(doc(db, "regions", editId), data);
     else await addDoc(collection(db, "regions"), data);
     editId = "";
-    $("regName").value = $("regEn").value = $("regFile").value = "";
+    $("regName").value = $("regEn").value = $("regCoords").value = $("regFile").value = "";
     window.showToast("تم حفظ المنطقة", "success");
   } catch (e) {
     console.error(e);
@@ -155,14 +167,28 @@ document.addEventListener("click", e => {
 });
 
 /* ===== الأقرب للزبون: Recommended ===== */
-const SBN_CENTERS = { "الضاحية": [33.8515308, 35.500282] };
+const BASE_CENTERS = [{ name: "الضاحية", lat: 33.8515308, lng: 35.500282 }];
+let sbnPos = null;
 let sbnNearest = "";
 (function sbnRecStyle() {
   const st = document.createElement("style");
   st.textContent = ".sbn-rec{position:absolute;top:14px;left:14px;z-index:4;background:#e2b95f;color:#1a1305;font-size:12px;font-weight:800;letter-spacing:.3px;padding:4px 10px;border-radius:999px;pointer-events:none}";
   document.head.appendChild(st);
 })();
+function findNearest() {
+  if (!sbnPos) return "";
+  const list = [...BASE_CENTERS, ...regions
+    .filter(r => !r.soon && typeof r.lat === "number" && typeof r.lng === "number")
+    .map(r => ({ name: r.name, lat: r.lat, lng: r.lng }))];
+  let best = "", bestD = Infinity;
+  list.forEach(c => {
+    const d = (sbnPos.la - c.lat) ** 2 + ((sbnPos.lo - c.lng) * Math.cos(sbnPos.la * Math.PI / 180)) ** 2;
+    if (d < bestD) { bestD = d; best = c.name; }
+  });
+  return best;
+}
 function applyRec() {
+  sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
   if (!sbnNearest) return;
   document.querySelectorAll(".region-card.rc2").forEach(card => {
@@ -177,13 +203,7 @@ function applyRec() {
 }
 if (navigator.geolocation) {
   navigator.geolocation.getCurrentPosition(pos => {
-    const la = pos.coords.latitude, lo = pos.coords.longitude;
-    let best = "", bestD = Infinity;
-    Object.entries(SBN_CENTERS).forEach(([name, c]) => {
-      const d = (la - c[0]) ** 2 + ((lo - c[1]) * Math.cos(la * Math.PI / 180)) ** 2;
-      if (d < bestD) { bestD = d; best = name; }
-    });
-    sbnNearest = best;
+    sbnPos = { la: pos.coords.latitude, lo: pos.coords.longitude };
     applyRec();
   }, () => {}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
 }
