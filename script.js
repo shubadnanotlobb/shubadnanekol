@@ -661,8 +661,9 @@ function getPageTitle(pageId) {
   return PAGE_TITLES[pageId] || "شو بدنا ناكل";
 }
 
-function showPage(pageId, isBack = false) {
+function showPage(pageId, isBack = false, skipUrl = false) {
   const currentPage = document.querySelector(".view-page.active");
+  const samePage = !!currentPage && currentPage.id === pageId;
 
   if (!isBack && currentPage && currentPage.id !== pageId) {
     pageHistory.push(currentPage.id);
@@ -707,8 +708,14 @@ function showPage(pageId, isBack = false) {
     titleEl.dir = "auto";
   }
 
-  // 1. حفظ الصفحة الحالية في رابط الـ URL عبر الـ Hash
-  window.location.hash = pageId;
+  // 1. سجل المتصفح: كل صفحة تنفتح إلها خطوة وحدة، وزر الرجوع بالتلفون بيرجع خطوة وحدة
+  if (!skipUrl) {
+    if (isBack) {
+      history.replaceState({ page: pageId }, "", "#" + pageId);
+    } else if (!samePage) {
+      history.pushState({ page: pageId }, "", "#" + pageId);
+    }
+  }
   // 2. حفظ اسم الصفحة في ذاكرة المتصفح للنسخ الاحتياطي
   localStorage.setItem("lastActivePage", pageId);
 
@@ -744,8 +751,8 @@ function showPage(pageId, isBack = false) {
 
 function goBack() {
   if (pageHistory.length > 0) {
-    const previousPage = pageHistory.pop();
-    showPage(previousPage, true);
+    // المتصفح بيرجع خطوة، والـ popstate بيعرض الصفحة
+    history.back();
   } else {
     // العودة للصفحة الأب المخزنة بدلاً من الرئيسية مباشرة عند عمل Refresh
     const parentPage = localStorage.getItem("parentPage") || "pageHome";
@@ -796,6 +803,18 @@ function loadPageFromHash() {
 }
 
 window.addEventListener("DOMContentLoaded", loadPageFromHash);
+
+window.addEventListener("popstate", e => {
+  const target = (e.state && e.state.page && document.getElementById(e.state.page))
+    ? e.state.page
+    : "pageHome";
+  if (pageHistory[pageHistory.length - 1] === target) {
+    pageHistory.pop();
+  } else {
+    pageHistory = [];
+  }
+  showPage(target, true, true);
+});
 
 window.addEventListener("hashchange", () => {
   const hash = window.location.hash.replace("#", "");
