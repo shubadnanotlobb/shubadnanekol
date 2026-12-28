@@ -17,6 +17,7 @@ panel.innerHTML = `
   <input class="field-control" id="regName" placeholder="اسم المنطقة ">
   <input class="field-control field-control--follow" id="regEn" placeholder="ENGLISH" dir="ltr">
   <input class="field-control" id="regCoords" placeholder="الإحداثيات: خط العرض, خط الطول" dir="ltr">
+  <input class="field-control" id="regOrder" type="number" placeholder="الترتيب (1 = أول واحدة)" dir="ltr">
   <div class="upload-help-text">صورة الخلفية</div>
   <input type="file" id="regFile" accept="image/*">
   <button class="btn btn-primary btn-block" type="button" id="regSave" style="margin:12px 0">حفظ المنطقة</button>
@@ -47,7 +48,8 @@ function render() {
   select.innerHTML = "";
   select.add(new Option("الضاحية", ""));
 
-  regions.forEach(r => {
+  hero.style.display = regions.some(x => x.name.trim() === "الضاحية") ? "none" : "";
+  [...regions].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).forEach(r => {
     select.add(new Option(r.name, r.id));
 
     const card = document.createElement("a");
@@ -107,6 +109,7 @@ function render() {
       $("regName").value = r.name;
       $("regEn").value = r.en || "";
       $("regCoords").value = (typeof r.lat === "number" && typeof r.lng === "number") ? (r.lat + ", " + r.lng) : "";
+      $("regOrder").value = typeof r.order === "number" ? r.order : "";
     };
     del.onclick = async () => {
       const used = (window.getLoadedRestaurants() || []).some(x => x.region === r.id);
@@ -126,6 +129,8 @@ $("regSave").onclick = async () => {
   if (!name) return window.showToast("اكتب اسم المنطقة", "error");
   try {
     const data = { name, en: $("regEn").value.trim().toUpperCase() };
+    const orderText = $("regOrder").value.trim();
+    data.order = orderText === "" ? 999 : Number(orderText);
     const coordText = $("regCoords").value.trim();
     if (coordText) {
       const parts = coordText.split(/[,\s]+/).filter(Boolean).map(Number);
@@ -144,7 +149,7 @@ $("regSave").onclick = async () => {
     if (editId) await updateDoc(doc(db, "regions", editId), data);
     else await addDoc(collection(db, "regions"), data);
     editId = "";
-    $("regName").value = $("regEn").value = $("regCoords").value = $("regFile").value = "";
+    $("regName").value = $("regEn").value = $("regCoords").value = $("regOrder").value = $("regFile").value = "";
     window.showToast("تم حفظ المنطقة", "success");
   } catch (e) {
     console.error(e);
@@ -177,7 +182,8 @@ let sbnNearest = "";
 })();
 function findNearest() {
   if (!sbnPos) return "";
-  const list = [...BASE_CENTERS, ...regions
+  const hasDahyeDoc = regions.some(r => r.name.trim() === "الضاحية" && typeof r.lat === "number" && typeof r.lng === "number");
+  const list = [...(hasDahyeDoc ? [] : BASE_CENTERS), ...regions
     .filter(r => !r.soon && typeof r.lat === "number" && typeof r.lng === "number")
     .map(r => ({ name: r.name, lat: r.lat, lng: r.lng }))];
   let best = "", bestD = Infinity;
@@ -191,7 +197,7 @@ function applyRec() {
   sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
   // ارجع رجّع الكروت المنقولة فوق (إذا كانت موجودة من قبل)
-  column.querySelectorAll(".region-card.rc2").forEach(c => { if (c !== hero) c.remove(); });
+  column.querySelectorAll(":scope > .region-card.rc2").forEach(c => { if (c !== hero) c.remove(); });
   if (!sbnNearest) return;
   cards.querySelectorAll(".region-card.rc2").forEach(card => {
     if (card.classList.contains("is-soon")) return;
