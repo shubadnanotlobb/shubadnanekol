@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
     <title>Shu Badna Nekol - شو بدنا ناكل</title>
     <meta name="description" content="شو بدنا ناكل — دليلك الأول للمطاعم التي تستحق التجربة في منطقة الضاحية.">
@@ -134,6 +134,10 @@ body.regions-loading .home-top{display:none}
 /* ===== Coming Soon: أعلى وأصغر ===== */
 .region-card.rc2 .sbn-soon-wrap{align-items:flex-start;padding-top:26%}
 .region-card.rc2 .sbn-soon-txt{height:24px;padding:0 10px;font-size:11px}
+</style>
+<style>
+/* منع التكبير بالإصبعين */
+html, body { touch-action: pan-x pan-y; }
 </style>
 </head>
 <body class="is-home regions-loading">
@@ -457,6 +461,7 @@ body.regions-loading .home-top{display:none}
                     <div class="field admin-form-group">
                         <label class="field-label" for="adminPin">تثبيت برقم (1 لـ 20، وإذا فاضي بيتخلط عشوائياً)</label>
                         <input class="field-control" type="number" id="adminPin" min="1" max="20" inputmode="numeric" placeholder="مثلاً 1">
+<button type="button" id="adminUnpinBtn" class="btn btn-ghost" disabled>إلغاء التثبيت</button>
                     </div>
 
                     <div class="field admin-form-group">
