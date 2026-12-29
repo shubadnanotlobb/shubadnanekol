@@ -1475,13 +1475,22 @@ async function uploadRestaurantGallery(
 
 
   const results = [];
+  const fileList = Array.from(files);
 
 
-  for (const file of files) {
+  for (let i = 0; i < fileList.length; i++) {
+
+    // يظهر على الزر شو عم يصير: أي صورة عم تنرفع من الكل
+    const progressBtn =
+      document.querySelector('button[onclick="window.saveRestaurantToFirebase()"]');
+    if (progressBtn) {
+      progressBtn.innerHTML =
+        '<span class="spinner" aria-hidden="true"></span>جارٍ رفع صورة ' + (i + 1) + ' من ' + fileList.length + '…';
+    }
 
     const result =
       await uploadRestaurantImage(
-        file,
+        fileList[i],
         restaurantId,
         "gallery"
       );
