@@ -358,8 +358,26 @@ function revealRegions() {
   setTimeout(done, 5000);
 }
 
+// أول شي: نعرض آخر مناطق كنا شايفينها (محفوظة بالجهاز) حتى لو النت ضعيف
+try {
+  const cachedRegions = JSON.parse(localStorage.getItem("regionsCache") || "null");
+  if (Array.isArray(cachedRegions) && cachedRegions.length) {
+    regions = cachedRegions;
+    render();
+    applyRec();
+    revealRegions();
+  }
+} catch (e) {
+  /* ignore broken cache */
+}
+
 onSnapshot(collection(db, "regions"), snap => {
   regions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  try {
+    localStorage.setItem("regionsCache", JSON.stringify(regions));
+  } catch (e) {
+    /* ignore quota errors */
+  }
   render();
   applyRec();
   revealRegions();
