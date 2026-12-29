@@ -199,8 +199,7 @@ $("regSave").onclick = async () => {
     }
     if (file) {
       const fileRef = ref(storage, "restaurant-images/region_imgs/cover/" + Date.now());
-      const small = await shrinkImage(file);
-      await uploadBytes(fileRef, small, { contentType: small.type });
+      await uploadBytes(fileRef, file, { contentType: file.type });
       data.imgUrl = await getDownloadURL(fileRef);
     }
     if (editId) await updateDoc(doc(db, "regions", editId), data);
@@ -211,106 +210,6 @@ $("regSave").onclick = async () => {
   } catch (e) {
     console.error(e);
     window.showToast("ما انحفظت: " + e.message, "error");
-  }
-};
-
-/* ===== تصغير الصور القديمة (مرة وحدة من زر الأدمن) ===== */
-const shrinkBtn = document.createElement("button");
-shrinkBtn.type = "button";
-shrinkBtn.className = "btn btn-block";
-shrinkBtn.style.margin = "8px 0";
-shrinkBtn.textContent = "صغّر الصور القديمة";
-document.getElementById("regList").before(shrinkBtn);
-
-// مسار الملف داخل Storage من الرابط
-function storagePathFromUrl(url) {
-  const m = url.match(/\/o\/([^?]+)/);
-  if (!m) throw new Error("رابط صورة مش معروف");
-  return decodeURIComponent(m[1]);
-}
-
-// يصغّر صورة قديمة ويرفعها كنسخة خفيفة، ويرجّع null إذا ما في داعي
-async function shrinkOldUrl(url, folder) {
-  const oldRef = ref(storage, storagePathFromUrl(url));
-  const meta = await getMetadata(oldRef);
-  if ((meta.size || 0) < 1000 * 1000) return null;
-  const bytes = await getBytes(oldRef);
-  const src = new File([bytes], "old.jpg", { type: meta.contentType || "image/jpeg" });
-  const small = await shrinkImage(src);
-  if (small === src) return null;
-  const path = folder + "/" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + ".webp";
-  const sref = ref(storage, path);
-  await uploadBytes(sref, small, { contentType: "image/webp" });
-  return { url: await getDownloadURL(sref), path };
-}
-
-let shrinkingOld = false;
-shrinkBtn.onclick = async () => {
-  if (shrinkingOld) return;
-  if (!(await window.showConfirm("تصغير كل الصور القديمة الثقيلة؟ بياخد شوي وقت، ولا تسكّر الصفحة لحد ما تخلص."))) return;
-  shrinkingOld = true;
-  shrinkBtn.disabled = true;
-  let done = 0;
-  let failed = 0;
-  let firstErr = null;
-  try {
-    for (const r of regions) {
-      if (!r.imgUrl) continue;
-      try {
-        const out = await shrinkOldUrl(r.imgUrl, "restaurant-images/region_imgs/cover");
-        if (out) {
-          await updateDoc(doc(db, "regions", r.id), { imgUrl: out.url });
-          done++;
-        }
-      } catch (e) {
-        failed++;
-        if (!firstErr) firstErr = e;
-        console.warn(e);
-      }
-    }
-    const list = (window.getLoadedRestaurants && window.getLoadedRestaurants()) || [];
-    for (const rest of list) {
-      const patch = {};
-      try {
-        if (rest.cover) {
-          const o = await shrinkOldUrl(rest.cover, "restaurant-images/" + rest.id + "/cover");
-          if (o) { patch.cover = o.url; patch.coverStoragePath = o.path; done++; }
-        }
-        if (rest.logo) {
-          const o = await shrinkOldUrl(rest.logo, "restaurant-images/" + rest.id + "/logo");
-          if (o) { patch.logo = o.url; patch.logoStoragePath = o.path; done++; }
-        }
-        if (Array.isArray(rest.gallery) && rest.gallery.length) {
-          const newUrls = [...rest.gallery];
-          const newPaths = Array.isArray(rest.galleryStoragePaths) ? [...rest.galleryStoragePaths] : [];
-          let changed = false;
-          for (let i = 0; i < rest.gallery.length; i++) {
-            const o = await shrinkOldUrl(rest.gallery[i], "restaurant-images/" + rest.id + "/gallery");
-            if (o) {
-              newUrls[i] = o.url;
-              newPaths[i] = o.path;
-              changed = true;
-              done++;
-            }
-          }
-          if (changed) {
-            patch.gallery = newUrls;
-            patch.galleryStoragePaths = newPaths;
-          }
-        }
-        if (Object.keys(patch).length) {
-          await updateDoc(doc(db, "restaurants", rest.id), patch);
-        }
-      } catch (e) {
-        failed++;
-        if (!firstErr) firstErr = e;
-        console.warn(e);
-      }
-    }
-    window.showToast("خلصنا: صغّرنا " + done + " صورة" + (failed ? "، وفشل " + failed + (firstErr ? " (" + (firstErr.message || firstErr) + ")" : "") : ""), failed ? "error" : "success");
-  } finally {
-    shrinkingOld = false;
-    shrinkBtn.disabled = false;
   }
 };
 
