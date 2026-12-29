@@ -1329,6 +1329,17 @@ async function shrinkImage(file, targetBytes = 1000 * 1000) {
   }
 }
 
+// مهلة مع قيمة احتياطية: إذا تأخرت العملية، بترجع القيمة الاحتياطية وما بتعلّق الحفظ
+function withFallback(promise, ms, fallback) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      v => { clearTimeout(timer); resolve(v); },
+      () => { clearTimeout(timer); resolve(fallback); }
+    );
+  });
+}
+
 async function uploadRestaurantImage(
   file,
   restaurantId,
@@ -1350,8 +1361,6 @@ async function uploadRestaurantImage(
 
   }
 
-
-  file = await shrinkImage(file);
 
   if (file.size > MAX_IMAGE_SIZE) {
 
@@ -1376,13 +1385,23 @@ async function uploadRestaurantImage(
     ref(storage, storagePath);
 
 
-  await uploadBytes(
-    storageRef,
-    file,
-    {
-      contentType: file.type
-    }
+  const uploadTimeout = new Promise((_, reject) =>
+    setTimeout(
+      () => reject(new Error("رفع الصورة أخد وقت طويل. جرّب صورة أصغر أو نت أقوى.")),
+      120000
+    )
   );
+
+  await Promise.race([
+    uploadBytes(
+      storageRef,
+      file,
+      {
+        contentType: file.type
+      }
+    ),
+    uploadTimeout
+  ]);
 
 
   const downloadURL =
