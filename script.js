@@ -5018,6 +5018,7 @@ function restaurantForEdit(id) {
     openTime: data.openTime || "11:00",
     closeTime: data.closeTime || "02:00",
         closedDays: data.closedDays || [],
+    pin: typeof data.pin === "number" ? data.pin : null,
     cover: data.cover || "",
     logo: data.logo || "",
     gallery: data.gallery || [],
