@@ -1191,6 +1191,7 @@ function resetAdminForm() {
   const adminPinReset = document.getElementById("adminPin");
   if (adminPinReset)
     adminPinReset.value = "";
+  updateUnpinButton();
 
   if (adminDesc)
     adminDesc.value = "";
@@ -3424,6 +3425,38 @@ function closedDayBoxes() {
   return [...document.querySelectorAll("#adminClosedDays input")];
 }
 
+// زر إلغاء التثبيت: مفعّل فقط إذا المطعم مثبّت، وبيكتب رقم التثبيت عليه
+function updateUnpinButton() {
+  const btn = document.getElementById("adminUnpinBtn");
+  const pinEl = document.getElementById("adminPin");
+  if (!btn || !pinEl) return;
+  const n = Number(pinEl.value.trim());
+  const pinned = pinEl.value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 20;
+  btn.disabled = !pinned;
+  btn.textContent = pinned ? "إلغاء التثبيت (رقم " + n + ")" : "إلغاء التثبيت";
+}
+
+// يلغي التثبيت: إذا المطعم محفوظ بيتشال من قاعدة البيانات فوراً
+async function unpinRestaurant() {
+  const pinEl = document.getElementById("adminPin");
+  if (!pinEl || pinEl.value.trim() === "") return;
+  const docId = document.getElementById("editDocId")?.value.trim();
+  if (docId) {
+    try {
+      await updateDoc(doc(db, "restaurants", docId), { pin: null });
+    } catch (e) {
+      alert("ما قدرنا نلغي التثبيت، جرّب مرة تانية.");
+      return;
+    }
+  }
+  pinEl.value = "";
+  updateUnpinButton();
+  alert("تم إلغاء التثبيت");
+}
+
+document.getElementById("adminPin")?.addEventListener("input", updateUnpinButton);
+document.getElementById("adminUnpinBtn")?.addEventListener("click", unpinRestaurant);
+
 // رقم التثبيت: فاضي = null، ومن 1 لـ 20 = رقم، غير هيك = NaN
 function getPinValue() {
   const raw = (document.getElementById("adminPin")?.value || "").trim();
@@ -4690,6 +4723,7 @@ function editRestaurant(
   const adminPinEdit = document.getElementById("adminPin");
   if (adminPinEdit)
     adminPinEdit.value = typeof restaurant.pin === "number" ? restaurant.pin : "";
+  updateUnpinButton();
   if (adminDesc)
 
     adminDesc.value =
