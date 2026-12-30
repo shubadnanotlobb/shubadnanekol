@@ -1,6 +1,6 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import {
-  getFirestore, collection, getDocs, doc, getDoc
+  getFirestore, collection, getDocs, doc, getDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const db = getFirestore(getApp());
@@ -23,8 +23,16 @@ let picked = null;
 let size = 300;
 let blink = 0;
 
-/* Christmas decorations: true = on, false = back to the normal wheel */
-const XMAS = true;
+/* Christmas decorations, switched from the admin page (settings/xmas, field "on").
+   XMAS is what the open modal uses. xmasWanted is what the admin last set;
+   it takes effect the next time the wheel is opened (never while it is open).
+   No setting in the database = on, as before. */
+let XMAS = true;
+let xmasWanted = true;
+let keyBound = false;
+onSnapshot(doc(db, "settings", "xmas"), (snap) => {
+  xmasWanted = !snap.exists() || snap.data().on !== false;
+});
 
 const imgCache = {};
 
@@ -124,9 +132,13 @@ function mountModal() {
     }
   });
 
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !m.hidden) closeWheel();
-  });
+  if (!keyBound) {
+    keyBound = true; /* bind once, even if the modal is rebuilt */
+    document.addEventListener("keydown", (e) => {
+      const open = $("wlModal");
+      if (e.key === "Escape" && open && !open.hidden) closeWheel();
+    });
+  }
 }
 
 function setup() {
@@ -304,6 +316,11 @@ async function loadItems() {
 }
 
 async function openWheel() {
+  if (xmasWanted !== XMAS) {
+    XMAS = xmasWanted;
+    const old = $("wlModal");
+    if (old) old.remove(); /* rebuilt below with the new setting */
+  }
   mountModal();
   const m = $("wlModal");
   m.hidden = false;
