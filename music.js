@@ -9,6 +9,7 @@
   var VOLUME = 0.15;          /* 0 to 1. Always quiet, however loud the phone is. */
   var VOLUME_WHEEL = 0.04;    /* even quieter while the wheel window is open */
   var MUTE_KEY = "sbn_music_muted";
+  var enabled = true;          /* switched from the admin page (settings/music) */
 
   var ctx = null;
   var gain = null;
@@ -78,6 +79,7 @@
 
   /* Called from a real tap. iPhone only wakes the audio engine from inside one. */
   function unlock() {
+    if (!enabled) return;
     if (!makeCtx()) return;
     try { if (ctx.state !== "running") ctx.resume(); } catch (e) {}
     try {
@@ -118,6 +120,30 @@
 
   /* lower while the wheel window is open */
   setInterval(applyVolume, 600);
+
+  /* Admin switch (settings/music). Off = the button hides and the music stops.
+     On = the button comes back and the music resumes (if the visitor already tapped). */
+  function setEnabled(on) {
+    enabled = on;
+    var b = document.getElementById("mzBtn");
+    if (b) b.style.display = on ? "" : "none";
+    if (!on) {
+      if (src) { try { src.stop(); } catch (e) {} src = null; }
+    } else if (started && buffer) {
+      play();
+    }
+  }
+  function watchSwitch() {
+    import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js").then(function (appMod) {
+      return import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js").then(function (fs) {
+        var db = fs.getFirestore(appMod.getApp());
+        fs.onSnapshot(fs.doc(db, "settings", "music"), function (snap) {
+          setEnabled(!snap.exists() || snap.data().on !== false);
+        });
+      });
+    }).catch(function () { /* if this fails, the music behaves as before */ });
+  }
+  window.addEventListener("load", watchSwitch);
 
   /* small on/off button */
   function addButton() {
