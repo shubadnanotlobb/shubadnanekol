@@ -289,12 +289,12 @@ function askLocation() {
     try { localStorage.setItem(SBN_LOC_KEY, "yes"); } catch (e) {}
     hideLocCard();
     applyRec();
-    if (window.showToast) window.showToast("تمام! المنطقة الأقرب إلك عليها Recommended", "success");
+    /* no extra message: only the phone's own permission prompt */
   }, err => {
     const msg = err && err.code === 1 ? "الموقع مقفول بالمتصفح أو بالتلفون. افتح إعدادات الموقع وفعّله لهالموقع."
       : err && err.code === 2 ? "ما قدرنا نحدد موقعك. فعّل خدمة الموقع (GPS) بالتلفون وجرّب مرة تانية."
       : "انتهت المهلة، جرّب مرة تانية.";
-    if (window.showToast) window.showToast(msg, "error");
+    if (window.showToast && !(err && err.code === 1)) window.showToast(msg, "error");
     if (err && err.code === 1) { try { localStorage.setItem(SBN_LOC_KEY, "no"); } catch (e) {} }
     hideLocCard();
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
@@ -337,7 +337,7 @@ function showLocCard() {
   if (state === "no") return;
   if (state === "yes") { askLocation(); return; }
   if (state === "later" && Date.now() - at < 3 * 24 * 3600 * 1000) return;
-  setTimeout(showLocCard, 3000);
+  askLocation();
 })();
 
 // كل المناطق تنعرض مع بعض: بعد ما تجي الداتا والصور
