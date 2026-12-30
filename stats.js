@@ -311,7 +311,7 @@ async function loadStatsPage() {
     draw(window.sxRegion === undefined ? "all" : window.sxRegion);
   } catch (e) {
     console.error("loadStatsPage:", e);
-    list.innerHTML = '<div class="admin-list-note">تعذّر تحميل الإحصائيات. تأكد من قواعد Firestore.</div>';
+    list.innerHTML = '<div class="admin-list-note">تعذّر تحميل الإحصائيات: ' + esc(String((e && (e.code || e.message)) || e)) + '</div>';
   } finally {
     statsLoading = false;
   }
