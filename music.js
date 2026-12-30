@@ -133,15 +133,27 @@
       play();
     }
   }
+  var FB_CONFIG = {
+    apiKey: "AIzaSyDIoVcSZQwj9M9X6kXSVGCiHkELDZvsB2Y",
+    authDomain: "shubadnanotlob-7b128.firebaseapp.com",
+    projectId: "shubadnanotlob-7b128",
+    storageBucket: "shubadnanotlob-7b128.firebasestorage.app",
+    messagingSenderId: "137645087727",
+    appId: "1:137645087727:web:00c0099090e773ab3cf41a"
+  };
   function watchSwitch() {
-    import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js").then(function (appMod) {
-      return import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js").then(function (fs) {
-        var db = fs.getFirestore(appMod.getApp());
-        fs.onSnapshot(fs.doc(db, "settings", "music"), function (snap) {
-          setEnabled(!snap.exists() || snap.data().on !== false);
-        });
-      });
-    }).catch(function () { /* if this fails, the music behaves as before */ });
+    Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
+    ]).then(function (m) {
+      var appMod = m[0], fs = m[1];
+      /* In the app this copy of Firebase has no app yet, so create one. On the website one already exists. */
+      var fbApp = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FB_CONFIG);
+      var db = fs.getFirestore(fbApp);
+      fs.onSnapshot(fs.doc(db, "settings", "music"), function (snap) {
+        setEnabled(!snap.exists() || snap.data().on !== false);
+      }, function (err) { console.warn("music switch", err); });
+    }).catch(function (err) { console.warn("music switch", err); });
   }
   window.addEventListener("load", watchSwitch);
 
