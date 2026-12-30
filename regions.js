@@ -307,7 +307,6 @@ function askLocation() {
       : err && err.code === 2 ? "ما قدرنا نحدد موقعك. فعّل خدمة الموقع (GPS) بالتلفون وجرّب مرة تانية."
       : "انتهت المهلة، جرّب مرة تانية.";
     if (window.showToast && !(err && err.code === 1)) window.showToast(msg, "error");
-    if (err && err.code === 1) { try { localStorage.setItem(SBN_LOC_KEY, "no"); } catch (e) {} }
     hideLocCard();
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
 }
@@ -346,7 +345,6 @@ function showLocCard() {
     state = localStorage.getItem(SBN_LOC_KEY) || "";
     at = Number(localStorage.getItem(SBN_LOC_KEY + "_at") || 0);
   } catch (e) {}
-  if (state === "no") return;
   if (state === "yes") { askLocation(); return; }
   if (state === "later" && Date.now() - at < 3 * 24 * 3600 * 1000) return;
   askLocation();
