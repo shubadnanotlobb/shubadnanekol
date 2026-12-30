@@ -1,8 +1,18 @@
-import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot }
-  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, getBytes, getMetadata }
-  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+  from "firebase/storage";
+
+// الأدمن بس بيقدر يفتح المناطق اللي "قريباً"
+const SBN_ADMIN_EMAIL = "shubadnanotlobb@gmail.com";
+function sbnIsAdminSignedIn() {
+  try {
+    const u = getAuth(getApp()).currentUser;
+    return !!u && u.email === SBN_ADMIN_EMAIL;
+  } catch (e) { return false; }
+}
 
 // تصغير حجم الملف (الميجا) بدون ما تتغير أبعاد الصورة: بنخفّض جودة الضغط تدريجياً لحد ما تصير خفيفة
 async function shrinkImage(file, targetBytes = 1000 * 1000) {
@@ -122,7 +132,7 @@ function render() {
     // قريباً: الكارت بغشاء أسود خفيف، وما بينفتح
     if (r.soon) {
       card.classList.add("is-soon");
-      card.style.cssText += ";position:relative;opacity:1;pointer-events:none";
+      card.style.cssText += ";position:relative;opacity:1";
       if (!document.getElementById("sbnSoonStyle")) {
         const st = document.createElement("style");
         st.id = "sbnSoonStyle";
@@ -140,7 +150,7 @@ function render() {
         '<span class="sbn-soon-wrap"><span class="sbn-soon-txt">Coming Soon • قريباً</span></span>');
       card.setAttribute("aria-disabled", "true");
     }
-    card.onclick = () => { if (!r.soon) window.openCategories(); };
+    card.onclick = () => { if (!r.soon || sbnIsAdminSignedIn()) window.openCategories(); };
     if (r.name.trim() !== "الضاحية" && !staticNames.has(r.name.trim())) cards.appendChild(card);
     if (!r.id) return;
 
@@ -385,7 +395,7 @@ onSnapshot(collection(db, "regions"), snap => {
 render();
 applyRec();
 // عدّاد الأشخاص لكل منطقة
-import { setDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { setDoc, increment } from "firebase/firestore";
 
 document.addEventListener("click", (e) => {
   const card = e.target.closest(".region-card");
