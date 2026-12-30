@@ -1,14 +1,14 @@
-import { getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot }
-  from "firebase/firestore";
+  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL, getBytes, getMetadata }
-  from "firebase/storage";
+  from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
 // الأدمن بس بيقدر يفتح المناطق اللي "قريباً"
 const SBN_ADMIN_EMAIL = "shubadnanotlobb@gmail.com";
-function sbnIsAdminSignedIn() {
+async function sbnIsAdminSignedIn() {
   try {
+    const { getAuth } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
     const u = getAuth(getApp()).currentUser;
     return !!u && u.email === SBN_ADMIN_EMAIL;
   } catch (e) { return false; }
@@ -150,7 +150,9 @@ function render() {
         '<span class="sbn-soon-wrap"><span class="sbn-soon-txt">Coming Soon • قريباً</span></span>');
       card.setAttribute("aria-disabled", "true");
     }
-    card.onclick = () => { if (!r.soon || sbnIsAdminSignedIn()) window.openCategories(); };
+    card.onclick = async () => {
+      if (!r.soon || await sbnIsAdminSignedIn()) window.openCategories();
+    };
     if (r.name.trim() !== "الضاحية" && !staticNames.has(r.name.trim())) cards.appendChild(card);
     if (!r.id) return;
 
@@ -266,7 +268,7 @@ function applyRec() {
   sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
   // ارجع رجّع الكروت المنقولة فوق (إذا كانت موجودة من قبل)
-  column.querySelectorAll(":scope > .region-card.rc2[data-region]:not(.region-static)").forEach(c => c.remove());
+  column.querySelectorAll(":scope > .region-card.rc2[data-region]:not(.region-static)").forEach(c => cards.appendChild(c));
   staticEls.forEach(el => column.insertBefore(el, cards));
   if (!sbnNearest) return;
   document.querySelectorAll(".region-card.rc2").forEach(card => {
@@ -395,7 +397,7 @@ onSnapshot(collection(db, "regions"), snap => {
 render();
 applyRec();
 // عدّاد الأشخاص لكل منطقة
-import { setDoc, increment } from "firebase/firestore";
+import { setDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 document.addEventListener("click", (e) => {
   const card = e.target.closest(".region-card");
