@@ -391,3 +391,51 @@ onSnapshot(catsDoc, (snap) => {
 });
 
 refresh();
+
+/* ---------- Switches: Christmas on the wheel + music (live, no app update) ---------- */
+(function adminSwitches() {
+  if (!col) return;
+  const db = getFirestore(getApp());
+  const on = { xmas: true, music: true };
+
+  const panel = el("div", "margin:12px 0;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:14px;");
+  panel.appendChild(el("div", "font-weight:700;margin-bottom:10px;", "التحكم بالعرض (بدون ابديت)"));
+
+  const rows = {};
+  function makeRow(key, label) {
+    const row = el("div", "display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;");
+    const txt = el("span", "", label);
+    const status = el("span", "font-size:13px;opacity:.8;", "");
+    const btn = button("", "btn-ghost", async () => {
+      try {
+        await setDoc(doc(db, "settings", key), { on: !on[key] }, { merge: true });
+      } catch (e) {
+        const msg = "ما قدرنا نحفظ: " + (e && e.message ? e.message : e);
+        if (typeof window.showToast === "function") window.showToast(msg, "error");
+        else alert(msg);
+      }
+    });
+    row.append(txt, status, btn);
+    panel.appendChild(row);
+    rows[key] = { btn, status };
+  }
+  makeRow("xmas", "زينة عيد الميلاد (الدولاب)");
+  makeRow("music", "الموسيقى وزر الصوت");
+
+  function render(key) {
+    const r = rows[key];
+    r.status.textContent = on[key] ? "مفعّل" : "متوقف";
+    r.btn.textContent = on[key] ? "إيقاف" : "تشغيل";
+  }
+
+  onSnapshot(doc(db, "settings", "xmas"), (snap) => {
+    on.xmas = !snap.exists() || snap.data().on !== false;
+    render("xmas");
+  });
+  onSnapshot(doc(db, "settings", "music"), (snap) => {
+    on.music = !snap.exists() || snap.data().on !== false;
+    render("music");
+  });
+
+  col.appendChild(panel);
+})();
