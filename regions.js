@@ -52,7 +52,15 @@ const staticEls = Array.from(document.querySelectorAll(".region-static"));
 const staticNames = new Set(staticEls.map(el => (el.dataset.name || "").trim()));
 let regionsView = [];
 function buildView() {
-  regionsView = regions.filter(r => r.name.trim() !== "الضاحية").sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  const sorted = regions.filter(r => r.name.trim() !== "الضاحية").sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  // منطقة بنفس الاسم مرتين بالداتابيز: بنعرضها مرة وحدة (الأولى حسب الترتيب)
+  const seenNames = new Set();
+  regionsView = sorted.filter(r => {
+    const key = r.name.trim();
+    if (seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
   return regionsView;
 }
 function syncStatic() {
@@ -268,7 +276,12 @@ function applyRec() {
   sbnNearest = findNearest();
   document.querySelectorAll(".sbn-rec").forEach(b => b.remove());
   // ارجع رجّع الكروت المنقولة فوق (إذا كانت موجودة من قبل)
-  column.querySelectorAll(":scope > .region-card.rc2[data-region]:not(.region-static)").forEach(c => cards.appendChild(c));
+  // الكروت اللي اننقلت فوق (الأقرب): إذا في كرت بنفس الاسم رجعنا مكتوب، نحذف النسخة المنقولة بدل ما نكرّرها
+  column.querySelectorAll(":scope > .region-card.rc2[data-region]:not(.region-static)").forEach(c => {
+    const nm = (c.querySelector(".rc2-name")?.textContent || "").trim();
+    const exists = Array.from(cards.children).some(x => (x.querySelector(".rc2-name")?.textContent || "").trim() === nm);
+    if (exists) c.remove(); else cards.appendChild(c);
+  });
   staticEls.forEach(el => column.insertBefore(el, cards));
   if (!sbnNearest) return;
   document.querySelectorAll(".region-card.rc2").forEach(card => {
